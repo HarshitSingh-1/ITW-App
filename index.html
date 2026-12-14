@@ -622,7 +622,15 @@
 
                 loader.classList.add('hidden');
                 grid.classList.remove('hidden');
-                eventsData = events || [];
+                const nowMs = Date.now();
+                const yesterdayMs = nowMs - 24 * 60 * 60 * 1000;
+                events = (events || []).filter(e => {
+                    if (e.category === 'Donations') return true;
+                    if (e.event_end_date) return new Date(e.event_end_date).getTime() >= nowMs;
+                    return new Date(e.event_date).getTime() >= yesterdayMs;
+                });
+
+                eventsData = events;
                 grid.innerHTML = '';
                 const pillEl = document.getElementById('live-events-pill');
                 if (pillEl) pillEl.textContent = `${eventsData.length} Active`;
@@ -777,7 +785,7 @@
                     const { data: fetchedEvents, error } = await supabase
                         .from('events')
                         .select('*')
-                        .or(`category.eq.Donations,event_end_date.gte.${now},event_date.gte.${yesterday}`)
+                        .or(`category.eq.Donations,event_end_date.gte.${now},and(event_end_date.is.null,event_date.gte.${yesterday})`)
                         .order('event_date', { ascending: true });
 
                     if (error) throw error;
