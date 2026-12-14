@@ -1,0 +1,27 @@
+# Dependencies & local tooling
+node_modules/
+www/
+.vercel/
+.env
+.env.*
+.idea/
+*.log
+
+# Android / Gradle generated build files & machine-specific SDK path
+android/.gradle/
+android/.idea/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
+android/local.properties
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/cordova.js
+android/app/src/main/assets/cordova_plugins.js
+!android/gradle/wrapper/gradle-wrapper.jar
+
+# Local study guides, PDFs, and presentation decks (kept local only)
+*GUIDE*.html
+*.pdf
+*.pptx
+generate_ppt.py

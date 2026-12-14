@@ -1,0 +1,25 @@
+# Ignore local Android / Capacitor / build tooling when deploying website + APK download to Vercel
+node_modules
+android
+www
+vendor
+scripts
+.env
+.env.*
+capacitor.config.json
+package.json
+package-lock.json
+*.pdf
+*.pptx
+*.py
+index_backup.html
+BOOKMYCOLLEGE_TEAM_CODE_GUIDE.html
+BOOKMYCOLLEGE_ANDROID_APP_GUIDE.html
+PROJECT_TECHNICAL_VIVA_GUIDE.html
+check.js
+test.js
+test_admin.js
+apply_theme.js
+apply_theme_b.js
+fix_dates_and_login.js
+fix_extra.js

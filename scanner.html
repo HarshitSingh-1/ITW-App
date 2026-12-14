@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gate Scanner - BookMyCollege</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+        <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        theme: {
+                            base: 'var(--bg-base)',
+                            surface: 'var(--bg-surface)',
+                            text: 'var(--text-main)',
+                            muted: 'var(--text-muted)',
+                            border: 'var(--border-color)',
+                            accent: 'var(--accent-main)',
+                            hover: 'var(--accent-hover)'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <script>
+        const savedTheme = localStorage.getItem('app-theme') || 'light';
+        document.documentElement.setAttribute('data-theme', savedTheme);
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- HTML5 QR Code Scanner Library via CDN -->
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        body { visibility: hidden; }
+        /* Custom overrides for the scanner UI to look cleaner without breaking functionality */
+        #qr-reader { border: none !important; width: 100%; min-height: 300px; }
+        #qr-reader button { background-color: #2563eb !important; color: white !important; border-radius: 8px; padding: 8px 16px; border: none; cursor: pointer; font-weight: 600; margin-top: 10px; margin-bottom: 10px; }
+        #qr-reader__dashboard_section_swaplink { text-decoration: none !important; color: #3b82f6 !important; font-weight: bold; }
+        #qr-reader__camera_selection { padding: 8px; border-radius: 5px; border: 1px solid #ccc; width: 100%; max-width: 300px; margin-bottom: 10px;}
+    </style>
+</head>
+<body class="theme-bg-base min-h-screen theme-text-main transition-colors duration-300">
+    <!-- Navbar (Responsive Desktop & Mobile) -->
+    <nav class="theme-nav-glass backdrop-blur-xl shadow-[0_4px_30px_rgba(0,0,0,0.02)] border-b theme-border sticky top-0 z-50 transition-all">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center space-x-8">
+                    <!-- Brand Logo -->
+                    <h1 class="text-2xl font-black text-theme-accent tracking-tighter cursor-pointer hover:scale-105 transition-transform" onclick="window.location.href='index.html'">BookMy<span class="text-indigo-600 dark:text-indigo-400">College</span></h1>
+                    <!-- Desktop Navigation Links (Visible on screens >= 768px) -->
+                    <div class="hidden md:flex space-x-4">
+                        <a href="index.html" class="theme-text-muted hover:text-theme-text font-medium px-3 py-2 transition-colors">Home</a>
+                        <a href="wallet.html" class="theme-text-muted hover:text-theme-text font-medium px-3 py-2 transition-colors">My Wallet</a>
+                        <a href="history.html" class="theme-text-muted hover:text-theme-text font-medium px-3 py-2 transition-colors">History</a>
+                        <a href="admin.html" class="admin-link text-red-600 hover:text-red-800 font-bold px-3 py-2 hidden transition-colors">Admin Portal</a>
+                    </div>
+                </div>
+                <!-- Right Action Bar: Theme Switcher, Email Display, Logout & Mobile Hamburger Toggle -->
+                <div class="flex items-center space-x-2 sm:space-x-4">
+                    <!-- Theme Switcher (Light / Dark) -->
+                    <select id="theme-selector" class="theme-bg-surface theme-text-main theme-border border rounded-lg text-sm px-2 py-1 font-medium focus:outline-none focus:ring-2 focus:ring-theme-accent cursor-pointer">
+                        <option value="light">&#x2600;&#xFE0F; Light</option>
+                        <option value="dark">&#x1F319; Dark</option>
+                    </select>
+
+                    <span id="user-email-display" class="text-sm theme-text-muted hidden md:block font-medium"></span>
+                    <button id="logout-btn" class="bg-red-50 hover:bg-red-100 text-red-600 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-bold transition-colors">Log Out</button>
+
+                    <!-- Mobile Hamburger Button (Visible on phones < 768px) -->
+                    <button id="mobile-menu-btn" class="md:hidden p-2 rounded-xl border theme-border theme-text-main hover:theme-bg-surface focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors" aria-label="Toggle Navigation Menu">
+                        <svg id="hamburger-icon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 6h16M4 12h16M4 18h16"></path>
+                        </svg>
+                        <svg id="close-icon" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mobile Navigation Dropdown Menu -->
+            <div id="mobile-menu" class="hidden md:hidden border-t theme-border py-3 px-2 space-y-1.5 theme-bg-surface rounded-b-2xl shadow-xl">
+                <a href="index.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium theme-text-muted hover:theme-text-main hover:theme-bg-base transition-colors">
+                    <span class="text-base">🏠</span> Home Feed
+                </a>
+                <a href="wallet.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium theme-text-muted hover:theme-text-main hover:theme-bg-base transition-colors">
+                    <span class="text-base">🎟️</span> My Ticket Wallet
+                </a>
+                <a href="history.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium theme-text-muted hover:theme-text-main hover:theme-bg-base transition-colors">
+                    <span class="text-base">📜</span> Event History
+                </a>
+                <a href="admin.html" class="admin-link hidden flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors">
+                    <span class="text-base">⚡</span> Admin & Organizer Portal
+                </a>
+                <div class="pt-2 border-t theme-border mt-2 px-3">
+                    <span class="user-email-mobile text-xs theme-text-muted block truncate font-mono"></span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="p-4 sm:p-8 max-w-lg mx-auto flex flex-col items-center">
+        
+        <div class="text-center mb-6">
+            <h2 class="text-2xl font-bold">Venue Gate Control</h2>
+            <p class="theme-text-muted text-sm mt-1">Point camera at a student's ticket QR code.</p>
+        </div>
+
+        <!-- Scanner Container -->
+        <div class="w-full theme-bg-surface rounded-2xl overflow-hidden shadow-2xl theme-text-main mb-6 relative">
+            <div id="qr-reader" class="w-full h-full"></div>
+            
+            <!-- Result Overlay -->
+            <div id="scan-result-overlay" class="fixed inset-0 bg-black/90 backdrop-blur-sm hidden flex flex-col items-center justify-center p-6 text-center z-[80]">
+                <div id="result-icon" class="w-24 h-24 mb-4 rounded-full flex items-center justify-center"></div>
+                <h3 id="result-title" class="text-3xl font-bold text-white mb-2"></h3>
+                <p id="result-msg" class="text-gray-300 text-lg mb-8"></p>
+                
+                <button id="resume-scan-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-full focus:outline-none transition-colors w-full max-w-xs">
+                    Scan Next Ticket
+                </button>
+            </div>
+        </div>
+
+        <!-- Manual Ticket Verification Fallback (for low-light / damaged screens) -->
+        <div class="w-full theme-bg-surface p-4 rounded-2xl border theme-border shadow-sm mb-4">
+            <p class="text-xs font-bold theme-text-muted uppercase tracking-wider mb-2">Manual Ticket Code Check-In</p>
+            <form id="manual-scan-form" class="flex gap-2">
+                <input type="text" id="manual-ticket-input" placeholder="e.g. TKT-..." class="flex-1 text-sm rounded-xl px-3 py-2 border theme-border min-w-0">
+                <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold px-4 py-2 rounded-xl whitespace-nowrap shrink-0">Verify</button>
+            </form>
+        </div>
+
+        <div class="mt-2 text-center">
+            <a href="index.html" class="text-sm theme-text-muted hover:theme-text-main underline">Return to Main Feed</a>
+        </div>
+        
+    </main>
+
+    <script src="app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+                        const themeSelector = document.getElementById('theme-selector');
+            if (themeSelector) {
+                themeSelector.value = localStorage.getItem('app-theme') || 'light';
+                themeSelector.addEventListener('change', (e) => {
+                    const newTheme = e.target.value;
+                    document.documentElement.setAttribute('data-theme', newTheme);
+                    localStorage.setItem('app-theme', newTheme);
+                });
+            }
+            const supabase = window.app.supabase;
+            const overlay = document.getElementById('scan-result-overlay');
+            const resultIcon = document.getElementById('result-icon');
+            const resultTitle = document.getElementById('result-title');
+            const resultMsg = document.getElementById('result-msg');
+            const resumeBtn = document.getElementById('resume-scan-btn');
+            
+            // =========================================================================
+            // HARDWARE CAMERA SCANNER & ENTRY VERIFICATION
+            // =========================================================================
+            let html5QrcodeScanner;
+            // Frame concurrency lock: prevents simultaneous duplicate processing of the same QR code
+            let isProcessing = false; 
+
+            // Verify active session
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) {
+                document.body.style.visibility = 'visible';
+                return;
+            }
+            
+            // Security Gate: Verify scanner access privileges
+            // Allowed if user is 'super_admin', an 'organizer', or assigned in 'event_gatekeepers'
+            const { data: profile } = await supabase.from('profiles').select('role').eq('email', session.user.email).single();
+            const { data: assignments } = await supabase.from('event_gatekeepers').select('event_id').eq('gatekeeper_email', session.user.email);
+            
+            const isSuper = profile?.role === 'super_admin';
+            const isOrg = profile?.role === 'organizer';
+            const hasAssignments = assignments && assignments.length > 0;
+
+            if (!isSuper && !isOrg && !hasAssignments) {
+                document.querySelector('main').innerHTML = '<div class="text-center py-20 text-red-500 font-bold text-2xl">Access Denied: You do not have scanning privileges.</div>';
+                document.body.style.visibility = 'visible';
+                return;
+            }
+
+            document.body.style.visibility = 'visible';
+
+            /**
+             * initScanner:
+             * Requests hardware camera access and mounts HTML5-QRCode stream.
+             * Targets the phone's environment rear camera (`facingMode: "environment"`).
+             */
+            function initScanner() {
+                // Proactively request native Android runtime CAMERA permission inside APK
+                if (window.AndroidBridge && typeof window.AndroidBridge.requestCameraPermission === 'function') {
+                    window.AndroidBridge.requestCameraPermission();
+                }
+
+                const qrBoxSizer = (viewfinderWidth, viewfinderHeight) => {
+                    const size = Math.max(160, Math.min(250, Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.72)));
+                    return { width: size, height: size };
+                };
+
+                try {
+                    html5QrcodeScanner = new Html5Qrcode("qr-reader");
+                    html5QrcodeScanner.start(
+                        { facingMode: "environment" }, // Forces rear phone camera directly
+                        { fps: 10, qrbox: qrBoxSizer },
+                        onScanSuccess,
+                        onScanFailure
+                    ).catch(err => {
+                        console.error("Camera start error:", err);
+                        document.getElementById("qr-reader").innerHTML = `
+                            <div class="p-6 text-center space-y-3">
+                                <p class="text-red-500 font-bold text-sm">Camera permission needed to scan QR codes.</p>
+                                <button id="retry-cam-btn" class="bg-blue-600 text-white font-bold text-sm px-5 py-2.5 rounded-xl">Enable Camera & Retry</button>
+                            </div>
+                        `;
+                        const retryBtn = document.getElementById('retry-cam-btn');
+                        if (retryBtn) retryBtn.onclick = () => initScanner();
+                    });
+                } catch (err) {
+                    console.error("Scanner init error:", err);
+                }
+            }
+
+            // Free hardware camera cleanly when navigating away
+            window.addEventListener('pagehide', () => {
+                if (html5QrcodeScanner) {
+                    try { html5QrcodeScanner.stop(); } catch (e) {}
+                }
+            });
+
+            // Manual Ticket Code verification handler
+            const manualForm = document.getElementById('manual-scan-form');
+            if (manualForm) {
+                manualForm.addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const code = document.getElementById('manual-ticket-input').value.trim();
+                    if (code) {
+                        isProcessing = false;
+                        onScanSuccess(code, null);
+                    }
+                });
+            }
+
+            /**
+             * showResult:
+             * Displays fullscreen status overlay for the gatekeeper:
+             * - 'success' (Green ✓): Valid ticket, entry granted.
+             * - 'used' (Yellow !): Ticket already scanned (duplicate entry attempt).
+             * - 'error' (Red ✗): Fake ticket, wrong event, or outside permitted time buffer.
+             */
+            function showResult(state, title, msg) {
+                overlay.classList.remove('hidden');
+                resultTitle.textContent = title;
+                resultMsg.textContent = msg;
+
+                if (state === 'success') {
+                    resultIcon.className = "w-24 h-24 mb-4 rounded-full flex items-center justify-center bg-green-500 text-white text-5xl";
+                    resultIcon.innerHTML = "✓";
+                } else if (state === 'used') {
+                    resultIcon.className = "w-24 h-24 mb-4 rounded-full flex items-center justify-center bg-yellow-500 text-white text-5xl";
+                    resultIcon.innerHTML = "!";
+                } else {
+                    resultIcon.className = "w-24 h-24 mb-4 rounded-full flex items-center justify-center bg-red-600 text-white text-5xl";
+                    resultIcon.innerHTML = "✗";
+                }
+            }
+
+            // Dismiss overlay and unlock camera for the next attendee
+            resumeBtn.addEventListener('click', () => {
+                overlay.classList.add('hidden');
+                isProcessing = false; // Release frame lock
+            });
+
+            /**
+             * onScanSuccess:
+             * Multi-tier cryptographic QR verification pipeline:
+             * 1. Prefix format validation (must start with 'TKT-').
+             * 2. Database record lookup: Matches qr_code_string in 'tickets' table.
+             * 3. Anti-passback / Single-Use Check: Rejects if `is_scanned === true`.
+             * 4. Time Window Verification: Checks if current time is within `scan_start_minutes_before` buffer.
+             * 5. Marks ticket as scanned (`is_scanned: true`), unlocking certificate accreditation.
+             */
+            async function onScanSuccess(decodedText, decodedResult) {
+                if (isProcessing) return;
+                isProcessing = true; // Lock frame to prevent race conditions
+
+                console.log(`Scan decoded: ${decodedText}`);
+
+                // Step 1: Format check
+                if (!decodedText.startsWith('TKT-')) {
+                    showResult('error', 'Invalid Format', 'This is not a valid campus ticket.');
+                    return;
+                }
+
+                try {
+                    // Step 2: Database lookup joined with parent event configuration
+                    const { data: ticketData, error: fetchError } = await supabase
+                        .from('tickets')
+                        .select('*, events(title, event_date, event_end_date, scan_start_minutes_before)')
+                        .eq('qr_code_string', decodedText)
+                        .single();
+
+                    if (fetchError || !ticketData) {
+                        showResult('error', 'Not Found', 'This ticket does not exist in the database.');
+                        return;
+                    }
+
+                    const eventTitle = ticketData.events.title;
+
+                    // Step 3: Anti-fraud duplicate check
+                    if (ticketData.is_scanned) {
+                        showResult('used', 'Already Scanned!', `This ticket for "${eventTitle}" was already used for entry.`);
+                        return;
+                    }
+
+                    // Step 4: Time window verification
+                    const now = new Date();
+                    const eventDate = new Date(ticketData.events.event_date);
+                    
+                    // Buffer window: default 120 minutes before event begins
+                    const bufferMs = (ticketData.events.scan_start_minutes_before || 120) * 60000;
+                    const scanStartTime = new Date(eventDate.getTime() - bufferMs);
+                    
+                    let endOfEvent = new Date(eventDate);
+                    if (ticketData.events.event_end_date) {
+                        endOfEvent = new Date(ticketData.events.event_end_date);
+                    } else {
+                        endOfEvent.setHours(23, 59, 59, 999);
+                    }
+
+                    if (now < scanStartTime) {
+                        showResult('error', 'Too Early', `Scanning for "${eventTitle}" starts at ${scanStartTime.toLocaleTimeString()}.`);
+                        return;
+                    }
+                    if (now > endOfEvent) {
+                        showResult('error', 'Too Late', `Scanning for "${eventTitle}" ended on ${endOfEvent.toLocaleDateString('en-GB')} at ${endOfEvent.toLocaleTimeString()}.`);
+                        return;
+                    }
+
+                    // Step 5: Mark ticket as scanned in PostgreSQL
+                    const { error: updateError } = await supabase
+                        .from('tickets')
+                        .update({ is_scanned: true })
+                        .eq('id', ticketData.id);
+
+                    if (updateError) throw updateError;
+
+                    // Grant entry!
+                    showResult('success', 'Valid Ticket', `Access granted for "${eventTitle}".`);
+                    
+                } catch (err) {
+                    console.error('Database error during scan:', err);
+                    showResult('error', 'System Error', 'Could not verify ticket due to network/database error.');
+                }
+            }
+
+            function onScanFailure(error) {
+                // Continuous scanning without interrupting user on unreadable camera frames
+            }
+
+            // Mount camera stream on page ready
+            initScanner();
+        });
+    </script>
+</body>
+</html>
+
+
+
+

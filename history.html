@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>History - BookMyCollege</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+        <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        theme: {
+                            base: 'var(--bg-base)',
+                            surface: 'var(--bg-surface)',
+                            text: 'var(--text-main)',
+                            muted: 'var(--text-muted)',
+                            border: 'var(--border-color)',
+                            accent: 'var(--accent-main)',
+                            hover: 'var(--accent-hover)'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <script>
+        const savedTheme = localStorage.getItem('app-theme') || 'light';
+        document.documentElement.setAttribute('data-theme', savedTheme);
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="certificate.js"></script>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="theme-bg-base min-h-screen theme-text-main transition-colors duration-300">
+    <!-- Navbar (Responsive Desktop & Mobile) -->
+    <nav class="theme-nav-glass backdrop-blur-xl shadow-[0_4px_30px_rgba(0,0,0,0.02)] border-b theme-border sticky top-0 z-50 transition-all">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center space-x-8">
+                    <!-- Brand Logo -->
+                    <h1 class="text-2xl font-black text-theme-accent tracking-tighter cursor-pointer hover:scale-105 transition-transform" onclick="window.location.href='index.html'">BookMy<span class="text-indigo-600 dark:text-indigo-400">College</span></h1>
+                    <!-- Desktop Navigation Links (Visible on screens >= 768px) -->
+                    <div class="hidden md:flex space-x-4">
+                        <a href="index.html" class="theme-text-muted hover:text-theme-text font-medium px-3 py-2 transition-colors">Home</a>
+                        <a href="wallet.html" class="theme-text-muted hover:text-theme-text font-medium px-3 py-2 transition-colors">My Wallet</a>
+                        <a href="history.html" class="text-theme-accent font-bold px-3 py-2">History</a>
+                        <a href="admin.html" class="admin-link text-red-600 hover:text-red-800 font-bold px-3 py-2 hidden transition-colors">Admin Portal</a>
+                        <a href="scanner.html" class="nav-scanner-link hidden text-green-600 hover:text-green-800 font-bold px-3 py-2 transition-colors">Scanner Mode</a>
+                    </div>
+                </div>
+                <!-- Right Action Bar: Theme Switcher, Email Display, Logout & Mobile Hamburger Toggle -->
+                <div class="flex items-center space-x-2 sm:space-x-4">
+                    <!-- Theme Switcher (Light / Dark) -->
+                    <select id="theme-selector" class="theme-bg-surface theme-text-main theme-border border rounded-lg text-sm px-2 py-1 font-medium focus:outline-none focus:ring-2 focus:ring-theme-accent cursor-pointer">
+                        <option value="light">&#x2600;&#xFE0F; Light</option>
+                        <option value="dark">&#x1F319; Dark</option>
+                    </select>
+
+                    <span id="user-email-display" class="text-sm theme-text-muted hidden md:block font-medium"></span>
+                    <button id="logout-btn" class="bg-red-50 hover:bg-red-100 text-red-600 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-bold transition-colors">Log Out</button>
+
+                    <!-- Mobile Hamburger Button (Visible on phones < 768px) -->
+                    <button id="mobile-menu-btn" class="md:hidden p-2 rounded-xl border theme-border theme-text-main hover:theme-bg-surface focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors" aria-label="Toggle Navigation Menu">
+                        <svg id="hamburger-icon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 6h16M4 12h16M4 18h16"></path>
+                        </svg>
+                        <svg id="close-icon" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mobile Navigation Dropdown Menu -->
+            <div id="mobile-menu" class="hidden md:hidden border-t theme-border py-3 px-2 space-y-1.5 theme-bg-surface rounded-b-2xl shadow-xl">
+                <a href="index.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium theme-text-muted hover:theme-text-main hover:theme-bg-base transition-colors">
+                    <span class="text-base">🏠</span> Home Feed
+                </a>
+                <a href="wallet.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium theme-text-muted hover:theme-text-main hover:theme-bg-base transition-colors">
+                    <span class="text-base">🎟️</span> My Ticket Wallet
+                </a>
+                <a href="history.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-bold text-blue-600 bg-blue-50 dark:bg-blue-950/40">
+                    <span class="text-base">📜</span> Event History
+                </a>
+                <a href="admin.html" class="admin-link hidden flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors">
+                    <span class="text-base">⚡</span> Admin & Organizer Portal
+                </a>
+                <a href="scanner.html" class="nav-scanner-link hidden flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-bold text-green-600 hover:bg-green-50 dark:hover:bg-green-950/30 transition-colors">
+                    <span class="text-base">📷</span> Gatekeeper Scanner
+                </a>
+                <div class="pt-2 border-t theme-border mt-2 px-3">
+                    <span class="user-email-mobile text-xs theme-text-muted block truncate font-mono"></span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="p-4 sm:p-8 max-w-7xl mx-auto space-y-12">
+        
+        <!-- Section: Events Attended -->
+        <section>
+            <div class="mb-6 border-b theme-border pb-4">
+                <h2 class="text-2xl font-extrabold theme-text-main tracking-tight">Events I Attended</h2>
+                <p class="theme-text-muted mt-1">A log of all the campus events you've participated in.</p>
+            </div>
+
+            <div id="attended-loading" class="theme-text-muted text-sm">Loading past tickets...</div>
+            <div id="attended-empty" class="hidden theme-text-muted text-sm italic">You haven't attended any past events.</div>
+            
+            <div id="attended-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 hidden">
+                <!-- Injected via JS -->
+            </div>
+        </section>
+
+        <!-- Section: Events Organized -->
+        <section>
+            <div class="mb-6 border-b theme-border pb-4">
+                <h2 class="text-2xl font-extrabold theme-text-main tracking-tight">Events I Organized</h2>
+                <p class="theme-text-muted mt-1">Past events that you created and hosted.</p>
+            </div>
+
+            <div id="organized-loading" class="theme-text-muted text-sm">Loading past events...</div>
+            <div id="organized-empty" class="hidden theme-text-muted text-sm italic">You haven't organized any events yet.</div>
+            
+            <div id="organized-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 hidden">
+                <!-- Injected via JS -->
+            </div>
+        </section>
+
+    </main>
+
+    <script src="app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+                        const themeSelector = document.getElementById('theme-selector');
+            if (themeSelector) {
+                themeSelector.value = localStorage.getItem('app-theme') || 'light';
+                themeSelector.addEventListener('change', (e) => {
+                    const newTheme = e.target.value;
+                    document.documentElement.setAttribute('data-theme', newTheme);
+                    localStorage.setItem('app-theme', newTheme);
+                });
+            }
+            const supabase = window.app.supabase;
+            const emailDisplay = document.getElementById('user-email-display');
+
+            // =========================================================================
+            // EVENT HISTORY & CERTIFICATE REPOSITORY
+            // =========================================================================
+            // Verify active Supabase authentication session
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) return;
+            const userEmail = session.user.email;
+            if(emailDisplay) emailDisplay.textContent = userEmail;
+
+            // Fetch student's registered full name for certificate personalization
+            let currentStudentName = userEmail.split('@')[0];
+            try {
+                const { data: prof } = await supabase.from('profiles').select('full_name').eq('email', userEmail).single();
+                if (prof && prof.full_name) currentStudentName = prof.full_name;
+            } catch (pErr) {
+                console.warn('Could not fetch student name:', pErr);
+            }
+
+            const nowIso = new Date().toISOString();
+
+            // Date & Time formatting helper
+            const formatDateTime = (isoString, isoEndString) => {
+                const d = new Date(isoString);
+                let str = `${d.toLocaleDateString('en-GB')} at ${d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`;
+                if (isoEndString) {
+                    const eD = new Date(isoEndString);
+                    if (d.toDateString() === eD.toDateString()) {
+                        str += ` - ${eD.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`;
+                    } else {
+                        str += ` to ${eD.toLocaleDateString('en-GB')} at ${eD.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`;
+                    }
+                }
+                return str;
+            };
+
+            /**
+             * fetchAttended:
+             * Queries past tickets purchased/booked by the student (event_date < current time).
+             * Displays attendance outcome:
+             * - "Attended" (Green Badge): Ticket was scanned at the gate by an authorized gatekeeper.
+             * - "Missed" (Red Badge): Student booked a ticket but never checked in.
+             * 
+             * Certificate Security Gate:
+             * - If `is_scanned === true`, unlocks full Canvas certificate preview and instant PNG download.
+             * - If `is_scanned === false`, certificate remains locked to prevent unearned accreditation.
+             */
+            async function fetchAttended() {
+                try {
+                    const { data: tickets, error } = await supabase
+                        .from('tickets')
+                        .select('*, events!inner(*)')
+                        .eq('student_email', userEmail)
+                        .lt('events.event_date', nowIso)
+                        .order('created_at', { ascending: false });
+
+                    if (error) throw error;
+
+                    document.getElementById('attended-loading').classList.add('hidden');
+
+                    if (!tickets || tickets.length === 0) {
+                        document.getElementById('attended-empty').classList.remove('hidden');
+                        return;
+                    }
+
+                    const grid = document.getElementById('attended-grid');
+                    grid.classList.remove('hidden');
+                    grid.innerHTML = '';
+
+                    tickets.forEach(ticket => {
+                        const event = ticket.events;
+                        const dateFormatted = new Date(event.event_date).toLocaleDateString('en-GB');
+                        const certId = `BMC-CERT-${ticket.id.substring(0, 8).toUpperCase()}`;
+
+                        // Certificate Verification Gate
+                        let certHtml = '';
+                        if (event.has_certificate) {
+                            if (ticket.is_scanned) {
+                                // Attendance verified -> Full certificate access granted
+                                certHtml = `
+                                    <div class="mt-4 pt-3 border-t theme-border flex gap-2">
+                                        <button class="btn-cert-preview flex-1 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95" 
+                                            data-title="${encodeURIComponent(event.title)}" 
+                                            data-date="${dateFormatted}" 
+                                            data-venue="${encodeURIComponent(event.venue || 'IIIT Naya Raipur')}" 
+                                            data-certid="${certId}">
+                                            <span>🎓</span> View Certificate
+                                        </button>
+                                        <button class="btn-cert-download px-3 py-2 border theme-border font-bold rounded-xl text-xs theme-text-main hover:theme-bg-base transition active:scale-95 flex items-center justify-center" 
+                                            data-title="${encodeURIComponent(event.title)}" 
+                                            data-date="${dateFormatted}" 
+                                            data-venue="${encodeURIComponent(event.venue || 'IIIT Naya Raipur')}" 
+                                            data-certid="${certId}"
+                                            title="Direct Download">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                                        </button>
+                                    </div>
+                                `;
+                            } else {
+                                // Attendance not marked at gate -> Locked notice
+                                certHtml = `
+                                    <div class="mt-3 pt-2.5 border-t theme-border">
+                                        <span class="text-[11px] text-amber-600 dark:text-amber-400 font-semibold flex items-center gap-1">
+                                            <span>🔒</span> Certificate locked (Attendance not marked)
+                                        </span>
+                                    </div>
+                                `;
+                            }
+                        }
+
+                        const card = document.createElement('div');
+                        card.className = 'theme-card theme-bg-surface p-5 rounded-2xl shadow-sm opacity-90 transition-transform hover:scale-[1.02] flex flex-col justify-between';
+                        card.innerHTML = `
+                            <div>
+                                <div class="flex justify-between items-start mb-2">
+                                    <h3 class="font-bold theme-text-main line-clamp-1">${event.title}</h3>
+                                    ${ticket.is_scanned 
+                                        ? '<span class="text-xs font-semibold text-green-700 bg-green-100 dark:bg-green-950 dark:text-green-300 px-2 py-1 rounded">Attended</span>'
+                                        : '<span class="text-xs font-semibold text-red-700 bg-red-100 dark:bg-red-950 dark:text-red-300 px-2 py-1 rounded">Missed</span>'
+                                    }
+                                </div>
+                                <div class="text-sm theme-text-muted mb-1">${formatDateTime(event.event_date, event.event_end_date)}</div>
+                                <div class="text-sm theme-text-muted">${event.venue || 'Campus Venue'}</div>
+                            </div>
+                            ${certHtml}
+                        `;
+                        grid.appendChild(card);
+                    });
+
+                    // Certificate Modal Preview listeners
+                    grid.querySelectorAll('.btn-cert-preview').forEach(b => {
+                        b.addEventListener('click', () => {
+                            if (window.CertificateGenerator) {
+                                window.CertificateGenerator.preview({
+                                    studentName: currentStudentName,
+                                    eventTitle: decodeURIComponent(b.getAttribute('data-title')),
+                                    eventDate: b.getAttribute('data-date'),
+                                    venue: decodeURIComponent(b.getAttribute('data-venue')),
+                                    certificateId: b.getAttribute('data-certid')
+                                });
+                            }
+                        });
+                    });
+
+                    // Direct Certificate PNG Download listeners
+                    grid.querySelectorAll('.btn-cert-download').forEach(b => {
+                        b.addEventListener('click', () => {
+                            if (window.CertificateGenerator) {
+                                window.CertificateGenerator.download({
+                                    studentName: currentStudentName,
+                                    eventTitle: decodeURIComponent(b.getAttribute('data-title')),
+                                    eventDate: b.getAttribute('data-date'),
+                                    venue: decodeURIComponent(b.getAttribute('data-venue')),
+                                    certificateId: b.getAttribute('data-certid')
+                                });
+                            }
+                        });
+                    });
+                } catch (err) {
+                    console.error('Error fetching attended:', err);
+                    document.getElementById('attended-loading').textContent = 'Failed to load data.';
+                }
+            }
+
+            /**
+             * fetchOrganized:
+             * Fetches historical events created and hosted by this user.
+             * Computes attendance analytics (tickets sold vs capacity, and percentage fill rate).
+             */
+            async function fetchOrganized() {
+                try {
+                    const { data: events, error } = await supabase
+                        .from('events')
+                        .select('*')
+                        .eq('organizer_email', userEmail)
+                        .lt('event_date', nowIso)
+                        .order('event_date', { ascending: false });
+
+                    if (error) throw error;
+
+                    document.getElementById('organized-loading').classList.add('hidden');
+
+                    if (!events || events.length === 0) {
+                        document.getElementById('organized-empty').classList.remove('hidden');
+                        return;
+                    }
+
+                    const grid = document.getElementById('organized-grid');
+                    grid.classList.remove('hidden');
+
+                    events.forEach(event => {
+                        // Compute overall attendance fill percentage
+                        const attendanceRate = event.total_capacity > 0 
+                            ? Math.round((event.tickets_sold / event.total_capacity) * 100) 
+                            : 0;
+
+                        const card = document.createElement('div');
+                        card.className = 'theme-card theme-bg-surface p-5 rounded-2xl theme-text-main shadow-lg border theme-border transition-transform hover:-translate-y-1';
+                        card.innerHTML = `
+                            <h3 class="font-bold text-lg mb-1">${event.title}</h3>
+                            <div class="text-sm theme-text-muted font-medium mb-4">${formatDateTime(event.event_date, event.event_end_date)}</div>
+                            
+                            <div class="grid grid-cols-2 gap-4 mt-4 pt-4 border-t theme-border/50">
+                                <div>
+                                    <div class="text-[10px] font-bold theme-text-muted uppercase tracking-widest mb-1">Tickets Sold</div>
+                                    <div class="font-semibold text-xl">${event.tickets_sold} <span class="text-sm theme-text-muted">/ ${event.total_capacity}</span></div>
+                                </div>
+                                <div>
+                                    <div class="text-[10px] font-bold theme-text-muted uppercase tracking-widest mb-1">Fill Rate</div>
+                                    <div class="font-semibold text-xl text-blue-400">${attendanceRate}%</div>
+                                </div>
+                            </div>
+                        `;
+                        grid.appendChild(card);
+                    });
+                } catch (err) {
+                    console.error('Error fetching organized:', err);
+                    document.getElementById('organized-loading').textContent = 'Failed to load data.';
+                }
+            }
+
+            // Execute concurrent fetches on page load
+            fetchAttended();
+            fetchOrganized();
+        });
+    </script>
+</body>
+</html>
+
+
+
+

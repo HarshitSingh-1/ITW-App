@@ -1,0 +1,1781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BookMyCollege - Campus Events & Crowdfunding</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        theme: {
+                            base: 'var(--bg-base)',
+                            surface: 'var(--bg-surface)',
+                            text: 'var(--text-main)',
+                            muted: 'var(--text-muted)',
+                            border: 'var(--border-color)',
+                            accent: 'var(--accent-main)',
+                            hover: 'var(--accent-hover)'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <script>
+        // Apply theme immediately to prevent FOUC
+        const savedTheme = localStorage.getItem('app-theme') || 'light';
+        document.documentElement.setAttribute('data-theme', savedTheme);
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .poster-card:hover .poster-overlay { opacity: 1; }
+        .aspect-[3/4] { aspect-ratio: 3 / 4; }
+        
+        .category-chip {
+            background-color: var(--bg-surface);
+            color: var(--text-muted);
+            border: 1px solid var(--border-color);
+            transition: all 0.2s;
+        }
+        .category-chip:hover {
+            color: var(--text-main);
+            border-color: var(--text-muted);
+        }
+        .category-chip.active {
+            background-color: var(--text-main) !important;
+            color: var(--bg-base) !important;
+            border-color: var(--text-main) !important;
+        }
+        
+        
+    </style>
+</head>
+<body class="theme-bg-base min-h-screen theme-text-main transition-colors duration-300">
+    <!-- Navbar (Responsive Desktop & Mobile) -->
+    <nav class="theme-nav-glass backdrop-blur-xl shadow-[0_4px_30px_rgba(0,0,0,0.02)] border-b theme-border sticky top-0 z-50 transition-all">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center space-x-8">
+                    <!-- Brand Logo -->
+                    <h1 class="text-2xl font-black text-theme-accent tracking-tighter cursor-pointer hover:scale-105 transition-transform" onclick="window.location.reload()">BookMy<span class="text-indigo-600 dark:text-indigo-400">College</span></h1>
+                    <!-- Desktop Navigation Links (Visible on tablets/desktops >= 768px) -->
+                    <div class="hidden md:flex space-x-4">
+                        <a href="index.html" class="text-theme-accent font-bold px-3 py-2">Home</a>
+                        <a href="wallet.html" class="theme-text-muted hover:text-theme-text font-medium px-3 py-2 transition-colors">My Wallet</a>
+                        <a href="history.html" class="theme-text-muted hover:text-theme-text font-medium px-3 py-2 transition-colors">History</a>
+                        <a href="admin.html" class="admin-link text-red-600 hover:text-red-800 font-bold px-3 py-2 hidden transition-colors">Admin Portal</a>
+                        <a href="scanner.html" class="nav-scanner-link hidden text-green-600 hover:text-green-800 font-bold px-3 py-2 transition-colors">Scanner Mode</a>
+                    </div>
+                </div>
+                <!-- Right Action Bar: Theme Toggle, User Display, Logout, and Mobile Menu Toggle -->
+                <div class="flex items-center space-x-2 sm:space-x-4">
+                    <!-- Theme Switcher (Light / Dark mode selector) -->
+                    <select id="theme-selector" class="theme-bg-surface theme-text-main theme-border border rounded-lg text-sm px-2 py-1 font-medium focus:outline-none focus:ring-2 focus:ring-theme-accent cursor-pointer">
+                        <option value="light">&#x2600;&#xFE0F; Light</option>
+                        <option value="dark">&#x1F319; Dark</option>
+                    </select>
+
+                    <span id="user-email-display" class="text-sm theme-text-muted hidden md:block font-medium"></span>
+                    <button id="logout-btn" class="bg-red-50 hover:bg-red-100 text-red-600 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-bold transition-colors">Log Out</button>
+
+                    <!-- Mobile Hamburger Button (Visible on screens < 768px) -->
+                    <button id="mobile-menu-btn" class="md:hidden p-2 rounded-xl border theme-border theme-text-main hover:theme-bg-surface focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors" aria-label="Toggle Navigation Menu">
+                        <svg id="hamburger-icon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 6h16M4 12h16M4 18h16"></path>
+                        </svg>
+                        <svg id="close-icon" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mobile Navigation Dropdown Menu (Smooth collapsible container for phones) -->
+            <div id="mobile-menu" class="hidden md:hidden border-t theme-border py-3 px-2 space-y-1.5 theme-bg-surface rounded-b-2xl shadow-xl">
+                <a href="index.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-bold text-blue-600 bg-blue-50 dark:bg-blue-950/40">
+                    <span class="text-base">🏠</span> Home Feed
+                </a>
+                <a href="wallet.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium theme-text-muted hover:theme-text-main hover:theme-bg-base transition-colors">
+                    <span class="text-base">🎟️</span> My Ticket Wallet
+                </a>
+                <a href="history.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium theme-text-muted hover:theme-text-main hover:theme-bg-base transition-colors">
+                    <span class="text-base">📜</span> Event History
+                </a>
+                <a href="admin.html" class="admin-link hidden flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-bold text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors">
+                    <span class="text-base">⚡</span> Admin & Organizer Portal
+                </a>
+                <a href="scanner.html" class="nav-scanner-link hidden flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-bold text-green-600 hover:bg-green-50 dark:hover:bg-green-950/30 transition-colors">
+                    <span class="text-base">📷</span> Gatekeeper Scanner
+                </a>
+                <a href="downloads/BookMyCollege.apk" download="BookMyCollege.apk" class="web-only-apk-promo flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-bold text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/30 transition-colors">
+                    <span class="text-base">📱</span> Download Android App (APK)
+                </a>
+                <div class="pt-2 border-t theme-border mt-2 px-3">
+                    <span class="user-email-mobile text-xs theme-text-muted block truncate font-mono"></span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Application Container -->
+    <main class="w-full">
+        <div id="notification-banner" class="hidden fixed top-20 left-4 right-4 z-[90] max-w-xl mx-auto p-4 rounded-xl text-sm font-bold shadow-2xl"></div>
+
+        <!-- VIEW 1: The Poster Grid (BookMyShow Style Home) -->
+        <div id="view-feed" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+            <!-- Direct Android App Download Promo (Web browsers only; hidden inside APK) -->
+            <div class="web-only-apk-promo mb-6 theme-bg-surface border theme-border rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-blue-600 text-white font-black text-xs flex items-center justify-center shrink-0 shadow-sm">BMC</div>
+                    <div>
+                        <p class="font-bold theme-text-main text-sm">Get the BookMyCollege Android App</p>
+                        <p class="text-xs theme-text-muted">Offline QR passes, faster checkout &amp; instant gallery saves.</p>
+                    </div>
+                </div>
+                <a href="downloads/BookMyCollege.apk" download="BookMyCollege.apk" class="inline-flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-sm transition active:scale-95 shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    Download APK
+                </a>
+            </div>
+            
+            <!-- Lively Campus Greeting & Live Event Pulse -->
+            <div class="mb-6 flex items-center justify-between gap-3 theme-bg-surface border theme-border rounded-2xl p-4 shadow-sm">
+                <div class="min-w-0">
+                    <p class="text-[11px] font-extrabold uppercase tracking-wider text-blue-600 flex items-center gap-1.5 mb-0.5">
+                        <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                        IIIT-NR Campus Live
+                    </p>
+                    <h2 id="campus-greeting" class="text-lg sm:text-xl font-black theme-text-main truncate">Discover Campus Events 👋</h2>
+                </div>
+                <div id="live-events-pill" class="shrink-0 bg-blue-600/10 text-blue-600 border border-blue-500/20 px-3 py-1.5 rounded-xl text-xs font-extrabold whitespace-nowrap">
+                    Live Feed
+                </div>
+            </div>
+
+            <!-- Hero Carousel -->
+            <div id="hero-carousel-container" class="mb-10 hidden">
+                <h2 class="text-xl font-black theme-text-main tracking-tight mb-4">Trending Now 🔥</h2>
+                <div id="hero-carousel" class="flex overflow-x-auto snap-x snap-mandatory gap-4 pb-4" style="scrollbar-width: none; -ms-overflow-style: none;">
+                    <!-- Slides injected by JS -->
+                </div>
+            </div>
+            
+            <!-- Search & Filter Bar -->
+            <div class="mb-8 space-y-4">
+                <div class="relative max-w-2xl">
+                    <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                        <svg class="h-5 w-5 theme-text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    </div>
+                    <input type="text" id="search-input" placeholder="Search events by title, venue, or description..." class="block w-full pl-11 pr-4 py-3 theme-bg-surface theme-text-main theme-border border rounded-full shadow-sm focus:outline-none focus:ring-2 focus:ring-theme-accent focus:border-transparent text-sm transition-shadow">
+                </div>
+                
+                <div class="flex overflow-x-auto space-x-2 pb-2" id="category-chips" style="scrollbar-width: none; -ms-overflow-style: none;">
+                    <style>#category-chips::-webkit-scrollbar { display: none; }</style>
+                    <button class="category-chip active px-5 py-2 rounded-full text-sm font-bold whitespace-nowrap" data-cat="All">All</button>
+                    <button class="category-chip px-5 py-2 rounded-full text-sm font-bold whitespace-nowrap" data-cat="Technical">💻 Technical</button>
+                    <button class="category-chip px-5 py-2 rounded-full text-sm font-bold whitespace-nowrap" data-cat="Cultural">🎭 Cultural</button>
+                    <button class="category-chip px-5 py-2 rounded-full text-sm font-bold whitespace-nowrap" data-cat="Sports">⚽ Sports</button>
+                    <button class="category-chip px-5 py-2 rounded-full text-sm font-bold whitespace-nowrap" data-cat="Workshop">🎓 Workshops</button>
+                    <button class="category-chip px-5 py-2 rounded-full text-sm font-bold whitespace-nowrap" data-cat="General">🎪 General</button>
+                    <button class="category-chip px-5 py-2 rounded-full text-sm font-bold whitespace-nowrap" data-cat="Donations">🤝 Donations</button>
+                </div>
+            </div>
+
+            <h2 class="text-3xl font-black theme-text-main tracking-tight mb-6" id="feed-title">Recommended Events</h2>
+            
+            <div id="events-loading" class="text-center py-12 theme-text-muted font-medium">Loading events...</div>
+            <div id="no-events-msg" class="hidden text-center py-20 theme-text-muted font-medium text-lg">No upcoming events found.</div>
+            
+            <div id="events-grid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3.5 sm:gap-6 hidden">
+                <!-- Posters Injected Here -->
+            </div>
+        </div>
+
+        <!-- VIEW 2: Dedicated Event Detail Page -->
+        <div id="view-detail" class="hidden pb-24">
+            <!-- Hero Image Banner -->
+            <div class="w-full h-64 md:h-96 bg-gray-900 relative">
+                <img id="detail-hero-img" src="" alt="Event Cover" class="w-full h-full object-cover opacity-60">
+                <div class="absolute inset-0 bg-gradient-to-t from-gray-900 to-transparent"></div>
+                <button onclick="closeDetailView()" class="absolute top-6 left-6 bg-black/50 hover:bg-black/80 text-white rounded-full p-2 backdrop-blur-sm transition">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"></path></svg>
+                </button>
+            </div>
+
+            <!-- Content Area -->
+            <div class="max-w-4xl mx-auto px-4 sm:px-6 -mt-20 relative z-10">
+                <div class="theme-bg-surface rounded-2xl shadow-xl p-6 md:p-10 border theme-border">
+                    <h1 id="detail-title" class="text-3xl md:text-5xl font-black theme-text-main tracking-tight mb-4">Event Title</h1>
+                    
+                    <div class="flex flex-wrap gap-4 mb-8 text-sm font-medium theme-text-main">
+                        <div class="flex items-center theme-bg-base px-3 py-1.5 rounded-lg border theme-border">
+                            <svg class="w-4 h-4 mr-2 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                            <span id="detail-date">Date & Time</span>
+                        </div>
+                        <div class="flex items-center theme-bg-base px-3 py-1.5 rounded-lg border theme-border">
+                            <svg class="w-4 h-4 mr-2 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path></svg>
+                            <span id="detail-venue">Venue</span>
+                        </div>
+                        <div id="detail-cert-badge" class="hidden flex items-center bg-amber-50 dark:bg-amber-950/40 px-3 py-1.5 rounded-lg border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 font-bold text-xs">
+                            <span class="mr-1.5">🎓</span> Certificate of Participation Included
+                        </div>
+                    </div>
+
+                    <!-- Detail Tabs -->
+                    <div class="flex border-b theme-border mb-6 overflow-x-auto" style="scrollbar-width: none; -ms-overflow-style: none;">
+                        <button id="tab-overview" class="detail-tab-btn border-b-2 border-blue-600 text-blue-600 font-bold px-4 py-2 whitespace-nowrap">Overview</button>
+                        <button id="tab-notices" class="detail-tab-btn border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium px-4 py-2 whitespace-nowrap">Notice Board 📢</button>
+                        <button id="tab-discussion" class="detail-tab-btn border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium px-4 py-2 whitespace-nowrap">Discussion 💬</button>
+                        <button id="tab-reviews" class="detail-tab-btn border-b-2 border-transparent text-gray-500 hover:text-gray-700 font-medium px-4 py-2 whitespace-nowrap">Reviews ⭐</button>
+                    </div>
+
+                    <!-- Tab: Overview -->
+                    <div id="content-overview" class="detail-tab-content block">
+                        <div class="prose max-w-none theme-text-muted mb-10 whitespace-pre-line" id="detail-description">
+                            Description goes here...
+                        </div>
+
+                        <!-- Capacity Counter (For Standard Events) -->
+                        <div id="capacity-counter-container" class="theme-bg-base border theme-border p-5 rounded-xl">
+                            <div class="flex justify-between text-sm font-bold theme-text-main mb-2">
+                                <span>Tickets Booked</span>
+                                <span id="detail-capacity-text">0 / 0</span>
+                            </div>
+                            <div class="w-full theme-bg-surface rounded-full h-3 border theme-border overflow-hidden">
+                                <div id="detail-capacity-bar" class="h-full rounded-full bg-blue-600 transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <!-- Donation / Contribution Widget (For Donations category) -->
+                        <div id="donation-widget" class="theme-bg-surface border theme-border p-6 rounded-2xl shadow-sm mb-6 hidden">
+                            <div class="flex justify-between items-center mb-4">
+                                <div>
+                                    <span class="text-[11px] font-black uppercase tracking-wider text-amber-500 bg-amber-500/10 px-3 py-1 rounded-full">🤝 Campus Crowdfunding</span>
+                                    <h4 class="text-lg font-black theme-text-main mt-2">Contribute to this Cause</h4>
+                                </div>
+                                <div class="text-right">
+                                    <span class="text-2xl font-black text-green-600 block" id="donation-total-raised">₹0</span>
+                                    <span class="text-xs theme-text-muted font-medium" id="donation-contributors-count">0 Contributions</span>
+                                </div>
+                            </div>
+                            
+                            <!-- Goal Progress -->
+                            <div id="donation-goal-container" class="mb-5 hidden">
+                                <div class="flex justify-between text-xs font-semibold theme-text-muted mb-1">
+                                    <span>Collection Progress</span>
+                                    <span id="donation-goal-percent" class="font-bold theme-text-main">0%</span>
+                                </div>
+                                <div class="w-full theme-bg-base rounded-full h-2.5 overflow-hidden">
+                                    <div id="donation-goal-bar" class="bg-gradient-to-r from-amber-500 to-green-500 h-2.5 rounded-full transition-all duration-700" style="width: 0%"></div>
+                                </div>
+                            </div>
+
+                            <!-- Amount Picker Chips -->
+                            <p class="text-xs font-bold theme-text-muted uppercase tracking-wider mb-2">Select or Enter Amount (₹)</p>
+                            <div class="grid grid-cols-4 gap-2 mb-3" id="donation-chips-container">
+                                <button type="button" class="don-chip py-2.5 rounded-xl border theme-border font-bold text-sm theme-text-main hover:border-blue-600 focus:outline-none transition active:scale-95 text-center" data-val="50">₹50</button>
+                                <button type="button" class="don-chip py-2.5 rounded-xl border theme-border font-bold text-sm theme-text-main hover:border-blue-600 focus:outline-none transition active:scale-95 text-center" data-val="100">₹100</button>
+                                <button type="button" class="don-chip active bg-blue-600 text-white py-2.5 rounded-xl border border-blue-600 font-bold text-sm focus:outline-none transition active:scale-95 text-center" data-val="250">₹250</button>
+                                <button type="button" class="don-chip py-2.5 rounded-xl border theme-border font-bold text-sm theme-text-main hover:border-blue-600 focus:outline-none transition active:scale-95 text-center" data-val="500">₹500</button>
+                            </div>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-gray-500 font-black">₹</span>
+                                <input type="number" id="custom-donation-input" min="1" value="250" placeholder="Enter custom amount" class="w-full pl-8 pr-4 py-3 text-sm rounded-xl border theme-border theme-bg-base theme-text-main font-bold focus:ring-2 focus:ring-blue-500 outline-none">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tab: Notices -->
+                    <div id="content-notices" class="detail-tab-content hidden">
+                        <ul id="public-notices-list" class="space-y-4">
+                            <li class="text-gray-500 italic text-sm text-center py-6">Loading notices...</li>
+                        </ul>
+                    </div>
+
+                    <!-- Tab: Discussion -->
+                    <div id="content-discussion" class="detail-tab-content hidden">
+                        <div class="theme-bg-base rounded-xl p-4 mb-6 border theme-border">
+                            <textarea id="new-comment-input" rows="2" class="w-full border theme-border rounded-lg p-3 text-sm focus:ring-blue-500 focus:border-blue-500" placeholder="Ask a question or share your thoughts..."></textarea>
+                            <div class="flex justify-between items-center mt-3">
+                                <span class="text-xs theme-text-muted" id="comment-status"></span>
+                                <button id="post-comment-btn" class="bg-blue-600 text-white font-bold py-2 px-5 rounded-lg text-sm hover:bg-blue-700 transition-colors">Post</button>
+                            </div>
+                        </div>
+                        <div id="comments-list" class="space-y-5">
+                            <div class="text-center py-6 text-gray-500 italic text-sm">Loading discussion...</div>
+                        </div>
+                    </div>
+
+                    <!-- Tab: Reviews -->
+                    <div id="content-reviews" class="detail-tab-content hidden">
+                        <!-- Overall Rating -->
+                        <div id="overall-rating-container" class="flex items-center space-x-4 mb-8 hidden">
+                            <div class="text-4xl font-black theme-text-main" id="overall-rating-score">0.0</div>
+                            <div>
+                                <div class="text-yellow-400 text-xl tracking-widest" id="overall-rating-stars">★★★★★</div>
+                                <p class="text-xs font-bold text-gray-500 uppercase tracking-wide mt-1" id="overall-rating-count">0 Reviews</p>
+                            </div>
+                        </div>
+                        
+                        <!-- Write Review Form (Hidden by default, shown if scanned) -->
+                        <div id="write-review-container" class="theme-bg-base rounded-xl p-5 mb-8 border theme-border hidden">
+                            <h4 class="font-bold theme-text-main mb-2">Leave a Review</h4>
+                            <p class="text-xs theme-text-muted mb-4">You attended this event! How was your experience?</p>
+                            <div class="flex space-x-2 mb-4" id="star-selector">
+                                <button class="text-3xl text-gray-300 hover:text-yellow-400 focus:outline-none star-btn transition-colors" data-val="1">★</button>
+                                <button class="text-3xl text-gray-300 hover:text-yellow-400 focus:outline-none star-btn transition-colors" data-val="2">★</button>
+                                <button class="text-3xl text-gray-300 hover:text-yellow-400 focus:outline-none star-btn transition-colors" data-val="3">★</button>
+                                <button class="text-3xl text-gray-300 hover:text-yellow-400 focus:outline-none star-btn transition-colors" data-val="4">★</button>
+                                <button class="text-3xl text-gray-300 hover:text-yellow-400 focus:outline-none star-btn transition-colors" data-val="5">★</button>
+                            </div>
+                            <textarea id="review-text-input" rows="2" class="w-full border theme-border rounded-lg p-3 text-sm focus:ring-yellow-500 focus:border-yellow-500" placeholder="What did you like? (Optional)"></textarea>
+                            <div class="flex justify-end mt-3">
+                                <button id="post-review-btn" class="bg-blue-600 text-white font-bold py-2 px-6 rounded-lg text-sm hover:bg-blue-700 transition-colors" disabled>Submit</button>
+                            </div>
+                        </div>
+
+                        <!-- Review List -->
+                        <div id="reviews-list" class="space-y-4">
+                            <div class="text-center py-6 text-gray-500 italic text-sm">Loading reviews...</div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Sticky Booking Bar -->
+            <div class="fixed bottom-0 left-0 w-full theme-nav-glass backdrop-blur-xl border-t theme-border shadow-[0_-10px_30px_rgba(0,0,0,0.08)] z-50 p-3 sm:p-4 transition-all">
+                <div class="max-w-4xl mx-auto flex justify-between items-center gap-3">
+                    <div class="min-w-0 flex-1">
+                        <p class="font-bold theme-text-main truncate text-sm sm:text-base" id="sticky-title">Event Title</p>
+                        <p class="text-xs text-green-600 font-bold truncate" id="sticky-price">Free Entry</p>
+                    </div>
+                    <button id="book-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-black py-2.5 sm:py-3 px-5 sm:px-10 rounded-full focus:outline-none transition-transform active:scale-95 shadow-lg shrink-0 whitespace-nowrap text-sm sm:text-base">
+                        Book Ticket
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+            const themeSelector = document.getElementById('theme-selector');
+            if (themeSelector) {
+                themeSelector.value = localStorage.getItem('app-theme') || 'light';
+                themeSelector.addEventListener('change', (e) => {
+                    const newTheme = e.target.value;
+                    document.documentElement.setAttribute('data-theme', newTheme);
+                    localStorage.setItem('app-theme', newTheme);
+                });
+            }
+
+            const supabase = window.app.supabase;
+            const notification = document.getElementById('notification-banner');
+            let userEmail = '';
+            let currentUserRole = 'student';
+            let currentEventId = null;
+
+            // Kick off instant cache-first feed rendering immediately (do not block on network auth/profile!)
+            setTimeout(() => fetchEvents(), 0);
+
+            // Session (read cached profile synchronously; only query network profile when online)
+            const { data: { session } } = await supabase.auth.getSession();
+            if (session) {
+                userEmail = session.user.email;
+                if(document.getElementById('user-email-display')) document.getElementById('user-email-display').textContent = userEmail;
+                const greetingEl = document.getElementById('campus-greeting');
+                if (greetingEl && userEmail) {
+                    const rawName = userEmail.split('@')[0].replace(/[0-9]+$/, '');
+                    const niceName = rawName ? rawName.charAt(0).toUpperCase() + rawName.slice(1) : 'Student';
+                    greetingEl.textContent = `Hey, ${niceName} 👋`;
+                }
+
+                // Instant cached profile lookup
+                try {
+                    const cachedProfStr = localStorage.getItem(`bmc_profile_${userEmail}`);
+                    if (cachedProfStr) {
+                        const cachedProf = JSON.parse(cachedProfStr);
+                        if (cachedProf.role) currentUserRole = cachedProf.role;
+                        if (greetingEl && cachedProf.full_name) {
+                            greetingEl.textContent = `Hey, ${cachedProf.full_name.split(' ')[0]} 👋`;
+                        }
+                    }
+                } catch (e) {}
+
+                if (navigator.onLine) {
+                    supabase.from('profiles').select('email, role, full_name').eq('email', userEmail).maybeSingle().then(({ data: profile }) => {
+                        if (profile) {
+                            currentUserRole = profile.role;
+                            localStorage.setItem(`bmc_profile_${userEmail}`, JSON.stringify(profile));
+                            if (greetingEl && profile.full_name) {
+                                greetingEl.textContent = `Hey, ${profile.full_name.split(' ')[0]} 👋`;
+                            }
+                        }
+                    });
+                }
+            }
+
+            function showNotification(msg, type = 'success') {
+                notification.textContent = msg;
+                notification.className = `fixed top-20 left-4 right-4 z-[90] max-w-xl mx-auto p-4 rounded-xl text-sm font-bold shadow-2xl block ${type === 'success' ? 'bg-green-50 text-green-800 border border-green-200' : 'bg-red-50 text-red-800 border border-red-200'}`;
+                setTimeout(() => notification.classList.add('hidden'), 5000);
+            }
+
+            function showRefundModal({ eventTitle, amount, refundId, paymentId, status = 'processed' }) {
+                const existing = document.getElementById('instant-refund-modal');
+                if (existing) existing.remove();
+
+                const modal = document.createElement('div');
+                modal.id = 'instant-refund-modal';
+                modal.className = 'fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm';
+                modal.innerHTML = `
+                    <div class="theme-bg-surface theme-border border rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl relative text-center">
+                        <!-- Icon Badge -->
+                        <div class="mx-auto w-16 h-16 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center text-3xl mb-4 shadow-inner ring-8 ring-amber-50 dark:ring-amber-900/20">
+                            ⚡
+                        </div>
+
+                        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-100 dark:bg-green-950/70 text-green-700 dark:text-green-300 text-xs font-bold uppercase tracking-wider mb-2">
+                            <span class="w-2 h-2 rounded-full bg-green-500 animate-ping"></span>
+                            Automatic Instant Refund
+                        </div>
+
+                        <h3 class="text-xl sm:text-2xl font-black theme-text-main mb-2">
+                            Event Sold Out During Checkout!
+                        </h3>
+
+                        <p class="theme-text-muted text-sm mb-5 leading-relaxed">
+                            Another attendee claimed the last seat a split-second before your payment settled. 
+                            <strong class="font-bold theme-text-main">Your money has been automatically refunded.</strong>
+                        </p>
+
+                        <!-- Refund Details Receipt -->
+                        <div class="theme-bg-base rounded-2xl p-4 mb-5 border theme-border text-left space-y-2 text-xs">
+                            <div class="flex justify-between items-center py-1 border-b theme-border">
+                                <span class="theme-text-muted">Event:</span>
+                                <span class="font-bold theme-text-main truncate max-w-[200px]">${eventTitle || 'Event'}</span>
+                            </div>
+                            <div class="flex justify-between items-center py-1 border-b theme-border">
+                                <span class="theme-text-muted">Refunded Amount:</span>
+                                <span class="font-extrabold text-green-600 dark:text-green-400 text-sm">₹${amount}</span>
+                            </div>
+                            <div class="flex justify-between items-center py-1 border-b theme-border">
+                                <span class="theme-text-muted">Razorpay Refund ID:</span>
+                                <span class="font-mono font-bold text-blue-600 dark:text-blue-400 select-all">${refundId || 'rfnd_auto'}</span>
+                            </div>
+                            <div class="flex justify-between items-center py-1 border-b theme-border">
+                                <span class="theme-text-muted">Original Payment ID:</span>
+                                <span class="font-mono theme-text-muted select-all">${paymentId || 'N/A'}</span>
+                            </div>
+                            <div class="flex justify-between items-center pt-1">
+                                <span class="theme-text-muted">Status:</span>
+                                <span class="inline-flex items-center gap-1 text-green-600 dark:text-green-400 font-bold">
+                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
+                                    ${status === 'processed' ? 'Processed Successfully' : 'Instant Reversal Queued'}
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Info Pill -->
+                        <div class="bg-blue-50 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/40 rounded-xl p-3 mb-6 text-left flex items-start gap-2.5">
+                            <span class="text-blue-600 dark:text-blue-400 text-sm shrink-0">ℹ️</span>
+                            <p class="text-[11px] text-blue-800 dark:text-blue-300 leading-snug">
+                                UPI transactions reverse immediately back to your UPI account. Cards and netbanking reflect within standard banking hours.
+                            </p>
+                        </div>
+
+                        <!-- Actions -->
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <button id="refund-browse-btn" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl text-sm transition shadow-md active:scale-95">
+                                Browse Other Events
+                            </button>
+                            <button id="refund-close-btn" class="sm:flex-none px-5 py-3 rounded-xl border theme-border theme-text-main font-semibold text-sm hover:theme-bg-base transition">
+                                Close
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                document.body.appendChild(modal);
+
+                const closeModal = () => {
+                    modal.classList.add('opacity-0');
+                    setTimeout(() => modal.remove(), 200);
+                };
+
+                document.getElementById('refund-close-btn').addEventListener('click', closeModal);
+                document.getElementById('refund-browse-btn').addEventListener('click', () => {
+                    closeModal();
+                    if (typeof window.closeDetailView === 'function') {
+                        window.closeDetailView();
+                    }
+                });
+            }
+
+            // Expose for back button
+            window.closeDetailView = () => {
+                document.getElementById('view-detail').classList.add('hidden');
+                document.getElementById('view-feed').classList.remove('hidden');
+                window.scrollTo(0, 0);
+            };
+
+            // =========================================================================
+            // CLIENT-SIDE STATE MANAGEMENT & FILTERING
+            // =========================================================================
+            // Cache of all loaded event objects fetched from Supabase
+            let eventsData = [];
+            // Active category chip filter ('All', 'Technical', 'Cultural', 'Donations', etc.)
+            let currentCategory = 'All';
+            // Search query string typed by the student in the search bar
+            let currentSearchTerm = '';
+
+            /**
+             * filterGrid:
+             * Performs multi-dimensional, zero-latency client-side filtering on the rendered event cards.
+             * Matches both the selected category and search keywords against title & venue.
+             * Toggles empty state placeholder if no matching events are found.
+             */
+            function filterGrid() {
+                const grid = document.getElementById('events-grid');
+                const emptyMsg = document.getElementById('no-events-msg');
+                let visibleCount = 0;
+                
+                const term = currentSearchTerm.toLowerCase().trim();
+
+                document.querySelectorAll('.poster-card').forEach(card => {
+                    const eventId = card.getAttribute('data-id');
+                    const event = eventsData.find(e => e.id === eventId);
+                    if(!event) return;
+
+                    // 1. Category Filter Match
+                    const matchCategory = currentCategory === 'All' || event.category === currentCategory;
+                    
+                    // 2. Search Keyword Match (checks Event Title and Campus Venue)
+                    let matchSearch = true;
+                    if (term) {
+                        const title = event.title?.toLowerCase() || '';
+                        const venue = event.venue?.toLowerCase() || '';
+                        matchSearch = title.includes(term) || venue.includes(term);
+                    }
+
+                    // Card visibility toggle
+                    if (matchCategory && matchSearch) {
+                        card.style.display = 'block';
+                        visibleCount++;
+                    } else {
+                        card.style.display = 'none';
+                    }
+                });
+
+                // Display user-friendly placeholder when zero events match the filter
+                if (visibleCount === 0) {
+                    grid.classList.add('hidden');
+                    emptyMsg.classList.remove('hidden');
+                    emptyMsg.textContent = "No events found matching your search.";
+                } else {
+                    grid.classList.remove('hidden');
+                    emptyMsg.classList.add('hidden');
+                }
+            }
+
+            // Real-time instant search listener
+            document.getElementById('search-input').addEventListener('input', (e) => {
+                currentSearchTerm = e.target.value;
+                filterGrid();
+            });
+
+            // Interactive category pill selector listeners
+            document.querySelectorAll('.category-chip').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    // Update active CSS highlight on selected pill
+                    document.querySelectorAll('.category-chip').forEach(b => {
+                        b.classList.remove('active');
+                    });
+                    
+                    e.target.classList.add('active');
+                    
+                    currentCategory = e.target.getAttribute('data-cat');
+                    filterGrid();
+                });
+            });
+
+            /**
+             * fetchEvents:
+             * Fetches all live campus events from the Supabase PostgreSQL database.
+             * 1. Displays pulse skeleton placeholders during network request.
+             * 2. Queries 'events' table, filtering out past events while keeping active crowdfunding campaigns.
+             * 3. Calculates Top 3 Trending events for the Hero Carousel.
+             * 4. Renders responsive event poster cards with real-time badges (Sold Out, Certificate, Pricing).
+             */
+            function renderEventsFeed(events, animate = true) {
+                const grid = document.getElementById('events-grid');
+                const loader = document.getElementById('events-loading');
+                if (!grid) return;
+
+                loader.classList.add('hidden');
+                grid.classList.remove('hidden');
+                eventsData = events || [];
+                grid.innerHTML = '';
+                const pillEl = document.getElementById('live-events-pill');
+                if (pillEl) pillEl.textContent = `${eventsData.length} Active`;
+                    
+                    // =====================================================================
+                    // HERO CAROUSEL: TRENDING EVENTS SHOWCASE
+                    // =====================================================================
+                    const heroContainer = document.getElementById('hero-carousel-container');
+                    const heroTrack = document.getElementById('hero-carousel');
+                    
+                    if (events.length > 0) {
+                        heroContainer.classList.remove('hidden');
+                        heroTrack.innerHTML = '';
+                        
+                        // Sort by popularity (highest tickets_sold first) and take top 3
+                        const trending = [...events].sort((a,b) => b.tickets_sold - a.tickets_sold).slice(0, 3);
+                        
+                        trending.forEach(event => {
+                            const imgUrl = event.poster_url || 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?q=80&w=1200&auto=format&fit=crop';
+                            const dateObj = new Date(event.event_date);
+                            let carouselDate = dateObj.toLocaleDateString('en-GB');
+                            if (event.event_end_date) {
+                                const eD = new Date(event.event_end_date);
+                                if (dateObj.toDateString() !== eD.toDateString()) {
+                                    carouselDate += ` - ${eD.toLocaleDateString('en-GB')}`;
+                                }
+                            }
+                            
+                            const slide = document.createElement('div');
+                            slide.className = 'snap-center shrink-0 w-[85vw] md:w-[60vw] lg:w-[40vw] h-64 md:h-80 rounded-3xl overflow-hidden relative cursor-pointer shadow-lg group';
+                            slide.onclick = () => openDetailView(event.id);
+                            
+                            slide.innerHTML = `
+                                <img src="${imgUrl}" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105">
+                                <div class="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent"></div>
+                                <div class="absolute top-4 left-4 bg-red-600 text-white text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full shadow-md flex items-center gap-1 animate-pulse">🔥 Trending</div>
+                                <div class="absolute bottom-0 left-0 p-5 md:p-6 w-full">
+                                    <h3 class="text-white font-black text-2xl md:text-3xl leading-tight mb-2 drop-shadow-md line-clamp-2">${event.title}</h3>
+                                    <p class="text-gray-200 text-xs md:text-sm font-medium">📅 ${carouselDate} • 📍 ${event.venue}</p>
+                                </div>
+                            `;
+                            heroTrack.appendChild(slide);
+                        });
+                    } else {
+                        heroContainer.classList.add('hidden');
+                    }
+                    
+                    // =====================================================================
+                    // GRID CARDS: COMPREHENSIVE EVENT FEED RENDERING
+                    // =====================================================================
+                    events.forEach((event, idx) => {
+                        const dateObj = new Date(event.event_date);
+                        const isSoldOut = event.tickets_sold >= event.total_capacity;
+                        const isStarted = event.category !== 'Donations' && new Date() >= dateObj;
+                        let dateFormatted = dateObj.toLocaleDateString('en-GB');
+                        if (event.event_end_date) {
+                            const eD = new Date(event.event_end_date);
+                            if (dateObj.toDateString() !== eD.toDateString()) {
+                                dateFormatted += ` - ${eD.toLocaleDateString('en-GB')}`;
+                            }
+                        }
+                        const imgUrl = event.poster_url || 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?q=80&w=800&auto=format&fit=crop';
+                        
+                        const card = document.createElement('div');
+                        card.className = `${animate ? 'bmc-fade-up ' : ''}theme-card poster-card relative rounded-2xl overflow-hidden cursor-pointer shadow-md hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1 theme-bg-surface border theme-border`;
+                        if (animate) card.style.animationDelay = `${Math.min(idx, 10) * 45}ms`;
+                        card.setAttribute('data-id', event.id);
+                        card.onclick = () => openDetailView(event.id);
+                        
+                        // Category Pill Tag
+                        const catPill = event.category && event.category !== 'General' 
+                            ? `<div class="absolute top-2 left-2 bg-theme-accent/90 backdrop-blur-md text-white text-[10px] font-bold px-2 py-1 rounded shadow-sm">${event.category}</div>` 
+                            : '';
+
+                        // Certificate Eligibility Tag (Shows if organizer enabled certificate)
+                        const certPill = event.has_certificate 
+                            ? `<div class="absolute top-2 right-2 bg-amber-500/95 backdrop-blur-md text-white text-[10px] font-bold px-2 py-0.5 rounded shadow flex items-center gap-1"><span>🎓</span> Cert</div>`
+                            : '';
+
+                        card.innerHTML = `
+                            <div class="aspect-[3/4] relative w-full overflow-hidden bg-gray-200">
+                                <img src="${imgUrl}" alt="${event.title}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105">
+                                ${isStarted ? '<div class="absolute top-2 right-2 bg-red-600/95 backdrop-blur-md text-white text-[10px] font-black px-2 py-1 rounded shadow-sm">STARTED</div>' : (isSoldOut ? '<div class="absolute top-2 right-2 bg-black/90 backdrop-blur-md text-white text-[10px] font-black px-2 py-1 rounded shadow-sm">SOLD OUT</div>' : certPill)}
+                                ${catPill}
+                                <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent"></div>
+                                <div class="absolute bottom-0 left-0 p-4 w-full">
+                                    <h3 class="text-white font-black text-lg leading-tight line-clamp-2">${event.title}</h3>
+                                    <p class="text-gray-300 text-xs font-medium mt-1 flex justify-between">
+                                        <span>${dateFormatted} • ${event.venue}</span>
+                                        <span class="${event.category === 'Donations' ? 'text-amber-400 font-bold' : (isStarted ? 'text-red-400 font-bold' : 'text-green-400')}">${event.category === 'Donations' ? '🤝 Open Contribution' : (isStarted ? 'Closed' : (event.price && event.price > 0 ? '₹' + event.price : 'Free'))}</span>
+                                    </p>
+                                </div>
+                            </div>
+                        `;
+                        grid.appendChild(card);
+                    });
+                    
+                // Apply current active filters after populating DOM
+                filterGrid();
+            }
+
+            let isFetchingEvents = false;
+            async function fetchEvents() {
+                if (isFetchingEvents) return;
+                isFetchingEvents = true;
+
+                const grid = document.getElementById('events-grid');
+                const loader = document.getElementById('events-loading');
+                let hasRenderedCache = false;
+
+                // 1. Instant 0ms render from local cache (zero waiting in Airplane Mode or slow Wi-Fi)
+                try {
+                    const cachedStr = localStorage.getItem('bmc_cached_events');
+                    if (cachedStr) {
+                        const cachedEvents = JSON.parse(cachedStr);
+                        if (Array.isArray(cachedEvents)) {
+                            renderEventsFeed(cachedEvents, true);
+                            hasRenderedCache = true;
+                        }
+                    }
+                } catch (e) {}
+
+                // 2. Skip network wait completely when offline
+                if (!navigator.onLine) {
+                    if (!hasRenderedCache) {
+                        grid.innerHTML = '';
+                        loader.classList.remove('hidden');
+                        loader.textContent = 'Offline mode: Connect once to load campus events.';
+                    }
+                    isFetchingEvents = false;
+                    return;
+                }
+
+                // 3. Show skeleton placeholders only if no cache was rendered yet
+                if (!hasRenderedCache) {
+                    loader.classList.add('hidden');
+                    grid.classList.remove('hidden');
+                    grid.innerHTML = '';
+                    for (let i = 0; i < 5; i++) {
+                        grid.innerHTML += `
+                            <div class="theme-card rounded-2xl overflow-hidden theme-bg-surface border theme-border shadow-sm animate-pulse">
+                                <div class="aspect-[3/4] bg-gray-200/50 w-full"></div>
+                            </div>
+                        `;
+                    }
+                }
+
+                // 4. Stale-while-revalidate live Supabase sync
+                try {
+                    const now = new Date().toISOString();
+                    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+                    const { data: fetchedEvents, error } = await supabase
+                        .from('events')
+                        .select('*')
+                        .or(`category.eq.Donations,event_end_date.gte.${now},event_date.gte.${yesterday}`)
+                        .order('event_date', { ascending: true });
+
+                    if (error) throw error;
+                    const fresh = fetchedEvents || [];
+                    localStorage.setItem('bmc_cached_events', JSON.stringify(fresh));
+                    renderEventsFeed(fresh, !hasRenderedCache);
+                } catch (err) {
+                    console.error('Error fetching events:', err);
+                    if (!hasRenderedCache) {
+                        grid.innerHTML = '';
+                        loader.classList.remove('hidden');
+                        loader.textContent = 'Failed to load feed.';
+                    }
+                } finally {
+                    isFetchingEvents = false;
+                }
+            }
+
+            /**
+             * openDetailView:
+             * Transitions the student from the general feed to an individual event's comprehensive view.
+             * 1. Displays hero image, date/time, venue, description, and certificate badge.
+             * 2. Dynamically adapts between:
+             *    - Mode A: Crowdfunding / Donation campaign (preset chip amounts, goal progress bar).
+             *    - Mode B: Standard Ticketed event (seat availability progress bar, Sold Out check, pre-flight booking verification).
+             * 3. Fetches live notices, nested discussion threads, and verified reviews.
+             */
+            async function openDetailView(id) {
+                const event = eventsData.find(e => e.id === id);
+                if (!event) return;
+                
+                currentEventId = event.id;
+                
+                // Toggle Views: Hide Feed, Show Detail
+                document.getElementById('view-feed').classList.add('hidden');
+                const detailEl = document.getElementById('view-detail');
+                detailEl.classList.remove('hidden');
+                detailEl.classList.add('bmc-fade-up');
+                window.scrollTo(0, 0);
+
+                // Populate Poster and Metadata
+                const imgUrl = event.poster_url || 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?q=80&w=1600&auto=format&fit=crop';
+                document.getElementById('detail-hero-img').src = imgUrl;
+                document.getElementById('detail-title').textContent = event.title;
+                document.getElementById('sticky-title').textContent = event.title;
+                const isStarted = event.category !== 'Donations' && new Date() >= new Date(event.event_date);
+                
+                const priceEl = document.getElementById('sticky-price');
+                if (isStarted) {
+                    priceEl.textContent = 'Bookings Closed';
+                    priceEl.className = 'text-xs text-red-500 font-bold';
+                } else if (event.price && event.price > 0) {
+                    priceEl.textContent = '₹' + event.price;
+                    priceEl.className = 'text-xs theme-text-main font-bold';
+                } else {
+                    priceEl.textContent = 'Free Entry';
+                    priceEl.className = 'text-xs text-green-600 font-bold';
+                }
+                
+                // Format event date and time window
+                const d = new Date(event.event_date);
+                let timeStr = `${d.toLocaleDateString('en-GB')} at ${d.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}`;
+                if (event.event_end_date) {
+                    const eD = new Date(event.event_end_date);
+                    if (d.toDateString() === eD.toDateString()) {
+                        timeStr += ` - ${eD.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}`;
+                    } else {
+                        timeStr += ` to ${eD.toLocaleDateString('en-GB')} at ${eD.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}`;
+                    }
+                }
+                
+                document.getElementById('detail-date').textContent = timeStr;
+                document.getElementById('detail-venue').textContent = event.venue;
+                document.getElementById('detail-description').innerText = event.description || 'No additional details provided.';
+                
+                // Official Participation Certificate Badge toggle
+                const certBadge = document.getElementById('detail-cert-badge');
+                if (certBadge) {
+                    if (event.has_certificate) certBadge.classList.remove('hidden');
+                    else certBadge.classList.add('hidden');
+                }
+                
+                // =========================================================================
+                // ADAPTIVE INTERFACE: DONATIONS VS STANDARD TICKETS
+                // =========================================================================
+                const isDonation = event.category === 'Donations';
+                const capacityBox = document.getElementById('capacity-counter-container');
+                const donationBox = document.getElementById('donation-widget');
+
+                if (isDonation) {
+                    // CROWDFUNDING MODE: Hide capacity bar, reveal custom contribution input & quick-select chips
+                    if (capacityBox) capacityBox.classList.add('hidden');
+                    if (donationBox) donationBox.classList.remove('hidden');
+
+                    priceEl.textContent = 'Open Contribution';
+                    priceEl.className = 'text-xs text-amber-500 font-bold';
+
+                    loadDonationStats(event);
+
+                    const donInput = document.getElementById('custom-donation-input');
+                    const donChips = document.querySelectorAll('.don-chip');
+
+                    // Synchronize custom amount input with quick-select chips (e.g. ₹100, ₹250, ₹500, ₹1000)
+                    function setDonationAmount(val) {
+                        const num = parseInt(val) || 0;
+                        if (donInput && donInput.value != num) donInput.value = num > 0 ? num : '';
+                        donChips.forEach(c => {
+                            if (parseInt(c.getAttribute('data-val')) === num) {
+                                c.className = 'don-chip active bg-blue-600 text-white py-2.5 rounded-xl border border-blue-600 font-bold text-sm focus:outline-none transition active:scale-95 text-center';
+                            } else {
+                                c.className = 'don-chip py-2.5 rounded-xl border theme-border font-bold text-sm theme-text-main hover:border-blue-600 focus:outline-none transition active:scale-95 text-center';
+                            }
+                        });
+                        const b = document.getElementById('book-btn');
+                        if (b) {
+                            b.disabled = false;
+                            b.textContent = num > 0 ? `Contribute ₹${num} 💖` : 'Contribute 💖';
+                            b.className = 'bg-gradient-to-r from-amber-500 to-green-600 hover:from-amber-600 hover:to-green-700 text-white font-black py-3 px-8 rounded-full focus:outline-none transition-transform active:scale-95 shadow-lg';
+                        }
+                    }
+
+                    donChips.forEach(chip => {
+                        chip.onclick = () => setDonationAmount(chip.getAttribute('data-val'));
+                    });
+
+                    if (donInput) {
+                        donInput.oninput = () => setDonationAmount(donInput.value);
+                    }
+
+                    // Default donation selection
+                    setDonationAmount(250);
+                } else {
+                    // STANDARD EVENT MODE: Show real-time capacity fill progress bar
+                    if (capacityBox) capacityBox.classList.remove('hidden');
+                    if (donationBox) donationBox.classList.add('hidden');
+
+                    // Real-time capacity counter & percentage calculation
+                    document.getElementById('detail-capacity-text').textContent = `${event.tickets_sold} / ${event.total_capacity}`;
+                    const fillPercent = Math.min(100, (event.tickets_sold / event.total_capacity) * 100);
+                    document.getElementById('detail-capacity-bar').style.width = `${fillPercent}%`;
+                    if(fillPercent >= 100) document.getElementById('detail-capacity-bar').classList.add('bg-red-500');
+                    else document.getElementById('detail-capacity-bar').classList.remove('bg-red-500');
+
+                    // Check booking eligibility for current logged-in student
+                    const btn = document.getElementById('book-btn');
+                    btn.disabled = true;
+                    btn.textContent = 'Checking...';
+                    btn.className = 'bg-gray-400 text-white font-black py-3 px-10 rounded-full cursor-not-allowed shadow-none';
+
+                    if (userEmail) {
+                        const { data: existingTicket } = await supabase
+                            .from('tickets')
+                            .select('id')
+                            .eq('event_id', event.id)
+                            .eq('student_email', userEmail)
+                            .maybeSingle();
+
+                        if (existingTicket) {
+                            btn.textContent = 'Already Booked';
+                        } else if (isStarted) {
+                            btn.textContent = 'Event Started (Closed)';
+                        } else if (fillPercent >= 100) {
+                            btn.textContent = 'Sold Out';
+                        } else {
+                            btn.disabled = false;
+                            btn.textContent = event.price > 0 ? `Book Ticket (₹${event.price})` : 'Book Ticket';
+                            btn.className = 'bg-blue-600 hover:bg-blue-700 text-white font-black py-3 px-10 rounded-full focus:outline-none transition-transform active:scale-95 shadow-lg';
+                        }
+                    } else {
+                        if (isStarted) {
+                            btn.textContent = 'Event Started (Closed)';
+                        } else if (fillPercent >= 100) {
+                            btn.textContent = 'Sold Out';
+                        } else {
+                            btn.disabled = false;
+                            btn.textContent = 'Sign In to Book';
+                            btn.className = 'bg-blue-600 hover:bg-blue-700 text-white font-black py-3 px-10 rounded-full focus:outline-none transition-transform active:scale-95 shadow-lg';
+                            btn.onclick = () => window.location.href = 'login.html';
+                        }
+                    }
+                }
+                
+                // Initialize default tab and load auxiliary event data
+                switchDetailTab('overview');
+                loadPublicNotices(event.id);
+                loadDiscussion(event.id);
+                loadReviews(event.id);
+            }
+
+            /**
+             * switchDetailTab:
+             * Manages the tabbed navigation inside an event:
+             * - 'overview': Event poster, date, time, venue, description, booking CTA.
+             * - 'notices': Organizer announcements & broadcasts.
+             * - 'discussion': Public Q&A board with threaded replies.
+             * - 'reviews': 5-star ratings from verified attendees.
+             */
+            function switchDetailTab(tabName) {
+                document.querySelectorAll('.detail-tab-btn').forEach(btn => {
+                    btn.classList.remove('border-blue-600', 'text-blue-600');
+                    btn.classList.add('border-transparent', 'text-gray-500');
+                });
+                document.querySelectorAll('.detail-tab-content').forEach(content => {
+                    content.classList.add('hidden');
+                    content.classList.remove('block');
+                });
+                
+                if (tabName === 'overview') {
+                    document.getElementById('tab-overview').classList.add('border-blue-600', 'text-blue-600');
+                    document.getElementById('tab-overview').classList.remove('border-transparent', 'text-gray-500');
+                    document.getElementById('content-overview').classList.remove('hidden');
+                    document.getElementById('content-overview').classList.add('block');
+                } else if (tabName === 'notices') {
+                    document.getElementById('tab-notices').classList.add('border-blue-600', 'text-blue-600');
+                    document.getElementById('tab-notices').classList.remove('border-transparent', 'text-gray-500');
+                    document.getElementById('content-notices').classList.remove('hidden');
+                    document.getElementById('content-notices').classList.add('block');
+                } else if (tabName === 'discussion') {
+                    document.getElementById('tab-discussion').classList.add('border-blue-600', 'text-blue-600');
+                    document.getElementById('tab-discussion').classList.remove('border-transparent', 'text-gray-500');
+                    document.getElementById('content-discussion').classList.remove('hidden');
+                    document.getElementById('content-discussion').classList.add('block');
+                } else if (tabName === 'reviews') {
+                    document.getElementById('tab-reviews').classList.add('border-blue-600', 'text-blue-600');
+                    document.getElementById('tab-reviews').classList.remove('border-transparent', 'text-gray-500');
+                    document.getElementById('content-reviews').classList.remove('hidden');
+                    document.getElementById('content-reviews').classList.add('block');
+                }
+            }
+
+            document.getElementById('tab-overview').addEventListener('click', () => switchDetailTab('overview'));
+            document.getElementById('tab-notices').addEventListener('click', () => switchDetailTab('notices'));
+            document.getElementById('tab-discussion').addEventListener('click', () => switchDetailTab('discussion'));
+            document.getElementById('tab-reviews').addEventListener('click', () => switchDetailTab('reviews'));
+
+            // =========================================================================
+            // THREADED DISCUSSION BOARD (Q&A & STUDENT CHAT)
+            // =========================================================================
+            // Keeps track of the parent comment ID if the student clicked "Reply"
+            let replyingToId = null;
+
+            /**
+             * loadDiscussion:
+             * Fetches all comments for an event, joins author profile names, and checks if
+             * the commenter has a confirmed ticket to award them a "Booked" badge.
+             * Organizes raw rows into a 2-level threaded hierarchy:
+             *   Thread Parent (parent_id is null)
+             *     └── Reply (parent_id matches thread.id)
+             */
+            async function loadDiscussion(eventId) {
+                const list = document.getElementById('comments-list');
+                list.innerHTML = '<div class="text-center py-6 text-gray-500 italic text-sm">Loading discussion...</div>';
+                
+                const event = eventsData.find(e => e.id === eventId);
+                
+                // Fetch comments, joining profiles table for student's full name
+                const { data: comments, error } = await supabase
+                    .from('event_comments')
+                    .select('*, profiles(full_name)')
+                    .eq('event_id', eventId)
+                    .order('created_at', { ascending: true });
+
+                // Fetch ticket holders to determine "Booked" verification status
+                const { data: tickets } = await supabase
+                    .from('tickets')
+                    .select('student_email')
+                    .eq('event_id', eventId);
+                    
+                const bookedEmails = new Set((tickets || []).map(t => t.student_email));
+
+                if (error) {
+                    list.innerHTML = '<div class="text-red-500 text-sm text-center py-6">Error loading discussion.</div>';
+                    return;
+                }
+                
+                if (comments.length === 0) {
+                    list.innerHTML = `
+                        <div class="text-center py-10 theme-bg-base rounded-xl border theme-border">
+                            <span class="text-4xl mb-3 block">💬</span>
+                            <p class="theme-text-muted font-medium text-sm">Be the first to start the discussion!</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                list.innerHTML = '';
+                
+                // Organize into 2-tier discussion threads (parent threads vs replies)
+                const threads = comments.filter(c => !c.parent_id);
+                const replies = comments.filter(c => c.parent_id);
+
+                threads.forEach(thread => {
+                    const threadEl = buildCommentUI(thread, event, bookedEmails);
+                    
+                    const threadReplies = replies.filter(r => r.parent_id === thread.id);
+                    if (threadReplies.length > 0) {
+                        const repliesContainer = document.createElement('div');
+                        repliesContainer.className = 'ml-4 md:ml-12 mt-4 space-y-4 border-l-2 border-gray-100 pl-4';
+                        threadReplies.forEach(reply => {
+                            repliesContainer.appendChild(buildCommentUI(reply, event, bookedEmails));
+                        });
+                        threadEl.appendChild(repliesContainer);
+                    }
+                    
+                    list.appendChild(threadEl);
+                });
+            }
+            
+            /**
+             * buildCommentUI:
+             * Constructs an individual comment DOM element.
+             * Features:
+             * - Role Badges: "Organizer" (blue badge) or "Booked" (green badge).
+             * - Granular Deletion RBAC: only the comment author, the event organizer, or a super_admin can delete.
+             * - Nested Reply Trigger: clicking "Reply" targets this comment's ID as the parent_id.
+             */
+            function buildCommentUI(comment, event, bookedEmails) {
+                const el = document.createElement('div');
+                el.className = 'theme-bg-surface p-4 rounded-xl border theme-border shadow-sm';
+                
+                const isOrganizer = comment.user_email === event.organizer_email;
+                const isBooked = bookedEmails.has(comment.user_email);
+                const canDelete = userEmail && (userEmail === comment.user_email || userEmail === event.organizer_email || currentUserRole === 'super_admin');
+                
+                let badges = '';
+                if (isOrganizer) badges += `<span class="bg-blue-100 text-blue-800 text-[10px] font-bold px-2 py-0.5 rounded-full ml-2">Organizer</span>`;
+                else if (isBooked) badges += `<span class="bg-green-100 text-green-800 text-[10px] font-bold px-2 py-0.5 rounded-full ml-2">Booked</span>`;
+                
+                const name = comment.profiles?.full_name || comment.user_email.split('@')[0];
+                const d = new Date(comment.created_at).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'});
+                
+                el.innerHTML = `
+                    <div class="flex justify-between items-start mb-1">
+                        <div class="flex items-center">
+                            <span class="font-bold theme-text-main text-sm">${name}</span>
+                            ${badges}
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs text-gray-400 font-medium">${d}</span>
+                            ${canDelete ? `<button class="text-gray-300 hover:text-red-500 transition-colors delete-btn" data-id="${comment.id}" title="Delete comment">🗑️</button>` : ''}
+                        </div>
+                    </div>
+                    <p class="theme-text-muted text-sm leading-relaxed mb-2">${comment.content}</p>
+                    ${!comment.parent_id ? `<button class="text-xs text-blue-600 font-bold hover:underline reply-btn" data-id="${comment.id}">Reply</button>` : ''}
+                `;
+                
+                // Delete button event listener
+                if (canDelete) {
+                    el.querySelector('.delete-btn').addEventListener('click', async (e) => {
+                        if (confirm('Delete this comment?')) {
+                            const { error } = await supabase.from('event_comments').delete().eq('id', comment.id);
+                            if (error) alert('Error deleting comment: ' + error.message);
+                            else loadDiscussion(currentEventId);
+                        }
+                    });
+                }
+                
+                // Reply button listener (populates input with "Replying to [Name]")
+                if (!comment.parent_id) {
+                    const repBtn = el.querySelector('.reply-btn');
+                    repBtn.addEventListener('click', () => {
+                        replyingToId = repBtn.getAttribute('data-id');
+                        const input = document.getElementById('new-comment-input');
+                        input.placeholder = `Replying to ${name}...`;
+                        input.focus();
+                        
+                        document.getElementById('comment-status').innerHTML = `Replying to <b>${name}</b> <button class="text-red-500 hover:underline ml-1" onclick="cancelReply()">Cancel</button>`;
+                    });
+                }
+                
+                return el;
+            }
+            
+            // Cancels active reply target and resets input placeholder to root thread
+            window.cancelReply = () => {
+                replyingToId = null;
+                document.getElementById('new-comment-input').placeholder = 'Ask a question or share your thoughts...';
+                document.getElementById('comment-status').innerHTML = '';
+            };
+
+            // Post new comment or reply listener
+            document.getElementById('post-comment-btn').addEventListener('click', async () => {
+                if (!userEmail) {
+                    alert('You must be logged in to post a comment.');
+                    return;
+                }
+                
+                const input = document.getElementById('new-comment-input');
+                const content = input.value.trim();
+                if (!content) return;
+                
+                const btn = document.getElementById('post-comment-btn');
+                btn.disabled = true;
+                btn.textContent = 'Posting...';
+                
+                // Inserts into Supabase 'event_comments' with parent_id if replying
+                const { error } = await supabase.from('event_comments').insert([{
+                    event_id: currentEventId,
+                    user_email: userEmail,
+                    content: content,
+                    parent_id: replyingToId
+                }]);
+                
+                btn.disabled = false;
+                btn.textContent = 'Post';
+                
+                if (error) {
+                    alert('Error posting comment: ' + error.message);
+                } else {
+                    input.value = '';
+                    cancelReply();
+                    loadDiscussion(currentEventId);
+                }
+            });
+
+            /**
+             * loadPublicNotices:
+             * Fetches and displays official organizer announcements (e.g. venue shifts, schedule changes).
+             */
+            async function loadPublicNotices(eventId) {
+                const list = document.getElementById('public-notices-list');
+                list.innerHTML = '<li class="text-gray-500 italic text-sm text-center py-6">Loading notices...</li>';
+                
+                const { data: notices, error } = await supabase.from('event_notices').select('*').eq('event_id', eventId).order('created_at', { ascending: false });
+                
+                if (error) {
+                    list.innerHTML = '<li class="text-red-500 text-sm text-center py-6">Error loading notices.</li>';
+                    return;
+                }
+                if (notices.length === 0) {
+                    list.innerHTML = `
+                        <div class="text-center py-10 theme-bg-base rounded-xl border theme-border">
+                            <span class="text-4xl mb-3 block">📭</span>
+                            <p class="theme-text-muted font-medium text-sm">No announcements yet.</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                list.innerHTML = '';
+                notices.forEach(n => {
+                    const d = new Date(n.created_at).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'});
+                    const li = document.createElement('li');
+                    li.className = "theme-bg-base border theme-border p-4 rounded-xl relative shadow-sm";
+                    li.innerHTML = `
+                        <div class="flex items-center space-x-2 mb-2">
+                            <span class="bg-blue-600 text-white text-[10px] font-black uppercase tracking-wide px-2 py-0.5 rounded">Update</span>
+                            <span class="theme-text-muted text-xs font-bold">${d}</span>
+                        </div>
+                        <p class="theme-text-main text-sm font-medium leading-relaxed">${n.notice_text}</p>
+                    `;
+                    list.appendChild(li);
+                });
+            }
+
+            /**
+             * loadDonationStats:
+             * Real-time aggregation engine for crowdfunding campaigns.
+             * 1. Fetches all recorded contributions from Supabase 'event_donations'.
+             * 2. Computes the sum total raised and contributor count.
+             * 3. Calculates percentage of the organizer's financial target goal.
+             * 4. Dynamically updates the crowdfunding progress bar.
+             */
+            async function loadDonationStats(event) {
+                const totalEl = document.getElementById('donation-total-raised');
+                const countEl = document.getElementById('donation-contributors-count');
+                const goalBox = document.getElementById('donation-goal-container');
+                const goalPercentEl = document.getElementById('donation-goal-percent');
+                const goalBar = document.getElementById('donation-goal-bar');
+
+                try {
+                    const { data: donations, error } = await supabase
+                        .from('event_donations')
+                        .select('amount')
+                        .eq('event_id', event.id);
+
+                    if (error) {
+                        console.error('Error fetching donation stats:', error);
+                        return;
+                    }
+
+                    // Sum all student donations
+                    const totalRaised = (donations || []).reduce((sum, d) => sum + (d.amount || 0), 0);
+                    const count = donations ? donations.length : 0;
+
+                    if (totalEl) totalEl.textContent = '₹' + totalRaised.toLocaleString();
+                    if (countEl) countEl.textContent = `${count} Contribution${count === 1 ? '' : 's'}`;
+
+                    // If a target goal exists (> 0), compute progress percentage
+                    if (event.price && event.price > 0) {
+                        if (goalBox) goalBox.classList.remove('hidden');
+                        const pct = Math.min(100, Math.round((totalRaised / event.price) * 100));
+                        if (goalPercentEl) goalPercentEl.textContent = `${pct}% of ₹${event.price.toLocaleString()} Goal`;
+                        if (goalBar) goalBar.style.width = `${pct}%`;
+                    } else {
+                        if (goalBox) goalBox.classList.add('hidden');
+                    }
+                } catch (err) {
+                    console.error('Donation stats error:', err);
+                }
+            }
+
+            // Booking / Contribution Logic (Razorpay Integration)
+            document.getElementById('book-btn').addEventListener('click', async () => {
+                const event = eventsData.find(e => e.id === currentEventId);
+                if (!event || !userEmail) return;
+
+                // Guard check: Reject booking if event has already started (Donations exempt)
+                if (event.category !== 'Donations' && new Date() >= new Date(event.event_date)) {
+                    showNotification('Booking is closed because this event has already started.', 'error');
+                    return;
+                }
+
+                const btn = document.getElementById('book-btn');
+
+                // =========================================================================
+                // BRANCH A: DONATION / CROWDFUNDING CONTRIBUTION FLOW
+                // =========================================================================
+                // When an event is categorized as "Donations", students can contribute custom
+                // amounts to support senior fest budgets, club hackathons, or charity drives.
+                if (event.category === 'Donations') {
+                    const customInp = document.getElementById('custom-donation-input');
+                    const donAmt = parseInt(customInp ? customInp.value : 0) || 0;
+                    if (donAmt < 1) {
+                        showNotification('Please enter a valid amount to contribute.', 'error');
+                        return;
+                    }
+
+                    btn.disabled = true;
+                    btn.textContent = 'Initializing Payment...';
+
+                    try {
+                        // Step 1: Create a Razorpay Order on the secure serverless backend
+                        const orderRes = await fetch(((window.app && window.app.API_BASE_URL) || '') + '/api/create-order', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ amount: donAmt, receipt: 'don_' + Date.now() })
+                        });
+                        
+                        const orderData = await orderRes.json();
+                        if (!orderRes.ok) throw new Error(orderData.error || 'Failed to create order');
+
+                        // Step 2: Configure and open Razorpay Checkout modal
+                        const options = {
+                            "key": "rzp_test_TlHHyvp8triN6e",
+                            "amount": donAmt * 100, // Amount in paise
+                            "currency": "INR",
+                            "name": "BookMyCollege Crowdfunding",
+                            "description": event.title,
+                            "order_id": orderData.orderId,
+                            "handler": async function (response) {
+                                btn.textContent = 'Verifying Contribution...';
+                                
+                                // Step 3: Verify Razorpay HMAC-SHA256 signature on backend
+                                const verifyRes = await fetch(((window.app && window.app.API_BASE_URL) || '') + '/api/verify-payment', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify(response)
+                                });
+                                
+                                const verifyData = await verifyRes.json();
+                                if (verifyData.success) {
+                                    btn.textContent = 'Recording Contribution...';
+                                    
+                                    // Step 4: Record contribution ledger in Supabase table 'event_donations'
+                                    const { error: donErr } = await supabase.from('event_donations').insert([{
+                                        event_id: event.id,
+                                        student_email: userEmail,
+                                        amount: donAmt,
+                                        razorpay_payment_id: response.razorpay_payment_id,
+                                        razorpay_order_id: response.razorpay_order_id
+                                    }]);
+
+                                    if (donErr) console.error('Donation insert error:', donErr);
+
+                                    showNotification(`Thank you! Your contribution of ₹${donAmt} was received 🎉`);
+                                    btn.disabled = false;
+                                    btn.textContent = `Contribute ₹${donAmt} 💖`;
+                                    // Refresh live crowdfunding progress bar and total count
+                                    loadDonationStats(event);
+                                } else {
+                                    showNotification(`Payment verification failed!`, 'error');
+                                    btn.disabled = false;
+                                    btn.textContent = `Contribute ₹${donAmt} 💖`;
+                                }
+                            },
+                            "prefill": {
+                                "email": userEmail
+                            },
+                            "theme": {
+                                "color": "#f59e0b" // Warm Amber theme for donations
+                            },
+                            "modal": {
+                                "ondismiss": function() {
+                                    btn.disabled = false;
+                                    btn.textContent = `Contribute ₹${donAmt} 💖`;
+                                }
+                            }
+                        };
+
+                        const rzp = new window.Razorpay(options);
+                        rzp.on('payment.failed', function (res) {
+                            showNotification(res.error.description, 'error');
+                            btn.disabled = false;
+                            btn.textContent = `Contribute ₹${donAmt} 💖`;
+                        });
+                        rzp.open();
+
+                    } catch (error) {
+                        console.error('Donation error:', error);
+                        showNotification(error.message || 'Payment initiation failed.', 'error');
+                        btn.disabled = false;
+                        btn.textContent = `Contribute ₹${donAmt} 💖`;
+                    }
+                    return;
+                }
+
+                // =========================================================================
+                // BRANCH B: STANDARD EVENT TICKET BOOKING WITH CONCURRENCY PROTECTION
+                // =========================================================================
+                const price = event.price || 0;
+                btn.disabled = true; btn.textContent = 'Processing...';
+
+                /**
+                 * completeBooking:
+                 * Calls Supabase stored procedure `book_ticket_safe` which executes:
+                 *   SELECT FOR UPDATE (exclusive lock on event row)
+                 *   Checks tickets_sold < total_capacity
+                 *   Inserts ticket with unique QR string and increments tickets_sold atomically.
+                 * If sold out, it returns FALSE, throwing CAPACITY_EXCEEDED to trigger auto-refund.
+                 */
+                const completeBooking = async () => {
+                    const randomStr = Math.random().toString(36).substring(2, 10);
+                    const qrString = `TKT-${event.id}-${randomStr}`;
+
+                    const { data: success, error: rpcError } = await supabase.rpc('book_ticket_safe', {
+                        p_event_id: event.id,
+                        p_student_email: userEmail,
+                        p_qr_string: qrString
+                    });
+
+                    if (rpcError) throw rpcError;
+                    if (success !== true) {
+                        // All seats taken while user was in checkout!
+                        throw new Error('CAPACITY_EXCEEDED');
+                    }
+
+                    showNotification(price > 0 ? `Payment Successful! Ticket Confirmed.` : `Ticket Confirmed!`);
+                    btn.textContent = 'Already Booked';
+                    btn.className = 'bg-gray-400 text-white font-black py-3 px-10 rounded-full cursor-not-allowed shadow-none';
+                    
+                    event.tickets_sold++;
+                    document.getElementById('detail-capacity-text').textContent = `${event.tickets_sold} / ${event.total_capacity}`;
+                    const newFill = Math.min(100, (event.tickets_sold / event.total_capacity) * 100);
+                    document.getElementById('detail-capacity-bar').style.width = `${newFill}%`;
+                    if(newFill >= 100) document.getElementById('detail-capacity-bar').classList.add('bg-red-500');
+                };
+
+                try {
+                    // PRE-FLIGHT CHECK: Re-verify real-time availability and timing from Supabase before opening payment
+                    const { data: latestEvt } = await supabase
+                        .from('events')
+                        .select('total_capacity, tickets_sold, event_date, category')
+                        .eq('id', event.id)
+                        .single();
+
+                    if (latestEvt && latestEvt.category !== 'Donations' && new Date() >= new Date(latestEvt.event_date)) {
+                        showNotification('Booking closed! This event has already started.', 'error');
+                        btn.disabled = true;
+                        btn.textContent = 'Event Started (Closed)';
+                        btn.className = 'bg-gray-400 text-white font-black py-3 px-10 rounded-full cursor-not-allowed shadow-none';
+                        return;
+                    }
+
+                    if (latestEvt && latestEvt.tickets_sold >= latestEvt.total_capacity) {
+                        showNotification('Sorry, this event is already sold out!', 'error');
+                        btn.disabled = true;
+                        btn.textContent = 'Sold Out';
+                        btn.className = 'bg-gray-400 text-white font-black py-3 px-10 rounded-full cursor-not-allowed shadow-none';
+                        document.getElementById('detail-capacity-text').textContent = `${latestEvt.total_capacity} / ${latestEvt.total_capacity}`;
+                        document.getElementById('detail-capacity-bar').style.width = '100%';
+                        document.getElementById('detail-capacity-bar').classList.add('bg-red-500');
+                        return;
+                    }
+
+                    if (price > 0) {
+                        btn.textContent = 'Initializing Payment...';
+                        // 1. Create Razorpay Order on serverless backend
+                        const orderRes = await fetch(((window.app && window.app.API_BASE_URL) || '') + '/api/create-order', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ amount: price, receipt: 'rcpt_' + Date.now() })
+                        });
+                        
+                        const orderData = await orderRes.json();
+                        if (!orderRes.ok) throw new Error(orderData.error || 'Failed to create order');
+
+                        // 2. Open Razorpay Modal for student
+                        const options = {
+                            "key": "rzp_test_TlHHyvp8triN6e",
+                            "amount": price * 100,
+                            "currency": "INR",
+                            "name": "BookMyCollege Events",
+                            "description": event.title,
+                            "order_id": orderData.orderId,
+                            "handler": async function (response) {
+                                btn.textContent = 'Verifying Payment...';
+                                
+                                // 3. Verify Razorpay cryptographic signature on backend
+                                const verifyRes = await fetch(((window.app && window.app.API_BASE_URL) || '') + '/api/verify-payment', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify(response)
+                                });
+                                
+                                const verifyData = await verifyRes.json();
+                                if (verifyData.success) {
+                                    btn.textContent = 'Generating Ticket...';
+                                    try {
+                                        await completeBooking();
+                                    } catch (bookingErr) {
+                                        // ---------------------------------------------------------
+                                        // RACE CONDITION HANDLER: AUTOMATIC INSTANT REFUND API
+                                        // ---------------------------------------------------------
+                                        // Payment captured, but the last ticket was taken by another attendee.
+                                        // Automatically refund student payment via Razorpay Refund API
+                                        console.error('Booking failed post-payment capture:', bookingErr);
+                                        btn.textContent = 'Event Full! Refunding...';
+                                        
+                                        try {
+                                            const refundRes = await fetch(((window.app && window.app.API_BASE_URL) || '') + '/api/refund-payment', {
+                                                method: 'POST',
+                                                headers: { 'Content-Type': 'application/json' },
+                                                body: JSON.stringify({
+                                                    payment_id: response.razorpay_payment_id,
+                                                    amount: price * 100,
+                                                    reason: 'Sold out during checkout race condition - auto refund'
+                                                })
+                                            });
+                                            const refundData = await refundRes.json();
+
+                                            // Pop up high-visibility instant refund modal with live Refund ID
+                                            showRefundModal({
+                                                eventTitle: event.title,
+                                                amount: price,
+                                                refundId: refundData.refundId || 'rfnd_auto',
+                                                paymentId: response.razorpay_payment_id,
+                                                status: refundData.status || 'processed'
+                                            });
+                                        } catch (refundErr) {
+                                            console.error('Refund API call error:', refundErr);
+                                            showRefundModal({
+                                                eventTitle: event.title,
+                                                amount: price,
+                                                refundId: 'Auto-Reversal Queued',
+                                                paymentId: response.razorpay_payment_id,
+                                                status: 'queued'
+                                            });
+                                        }
+
+                                        // Mark event as Sold Out in the UI immediately
+                                        btn.disabled = true;
+                                        btn.textContent = 'Sold Out';
+                                        btn.className = 'bg-gray-400 text-white font-black py-3 px-10 rounded-full cursor-not-allowed shadow-none';
+                                        document.getElementById('detail-capacity-text').textContent = `${event.total_capacity} / ${event.total_capacity}`;
+                                        document.getElementById('detail-capacity-bar').style.width = '100%';
+                                        document.getElementById('detail-capacity-bar').classList.add('bg-red-500');
+                                    }
+                                } else {
+                                    showNotification(`Payment Verification Failed!`, 'error');
+                                    btn.disabled = false; btn.textContent = `Book Ticket (₹${price})`;
+                                }
+                            },
+                            "prefill": {
+                                "email": userEmail
+                            },
+                            "theme": {
+                                "color": "#2563eb"
+                            },
+                            "modal": {
+                                "ondismiss": function() {
+                                    btn.disabled = false; btn.textContent = `Book Ticket (₹${price})`;
+                                }
+                            }
+                        };
+
+                        const rzp = new window.Razorpay(options);
+                        rzp.on('payment.failed', function (response) {
+                            showNotification(response.error.description, 'error');
+                            btn.disabled = false; btn.textContent = `Book Ticket (₹${price})`;
+                        });
+                        rzp.open();
+                    } else {
+                        // Free event! Just book the ticket.
+                        btn.textContent = 'Booking...';
+                        try {
+                            await completeBooking();
+                        } catch (err) {
+                            showNotification('Sorry, this event just sold out!', 'error');
+                            btn.disabled = true;
+                            btn.textContent = 'Sold Out';
+                            btn.className = 'bg-gray-400 text-white font-black py-3 px-10 rounded-full cursor-not-allowed shadow-none';
+                            document.getElementById('detail-capacity-text').textContent = `${event.total_capacity} / ${event.total_capacity}`;
+                            document.getElementById('detail-capacity-bar').style.width = '100%';
+                            document.getElementById('detail-capacity-bar').classList.add('bg-red-500');
+                        }
+                    }
+
+                } catch (error) {
+                    console.error('Payment/Booking Error:', error);
+                    showNotification(error.message || `An error occurred.`, 'error');
+                    btn.disabled = false; btn.textContent = price > 0 ? `Book Ticket (₹${price})` : 'Book Ticket';
+                }
+            });
+
+            // =========================================================================
+            // VERIFIED ATTENDEE REVIEWS & 5-STAR RATING SYSTEM
+            // =========================================================================
+            // Stores the star rating selected by the student (1 to 5)
+            let currentSelectedRating = 0;
+
+            // Interactive Star Rating Selector
+            document.querySelectorAll('.star-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    currentSelectedRating = parseInt(e.target.getAttribute('data-val'));
+                    // Highlight stars up to selected value
+                    document.querySelectorAll('.star-btn').forEach(b => {
+                        if (parseInt(b.getAttribute('data-val')) <= currentSelectedRating) {
+                            b.classList.remove('text-gray-300');
+                            b.classList.add('text-yellow-400');
+                        } else {
+                            b.classList.add('text-gray-300');
+                            b.classList.remove('text-yellow-400');
+                        }
+                    });
+                    document.getElementById('post-review-btn').disabled = false;
+                });
+            });
+
+            // Review submission handler
+            document.getElementById('post-review-btn').addEventListener('click', async () => {
+                if (currentSelectedRating === 0) return;
+                
+                const btn = document.getElementById('post-review-btn');
+                const text = document.getElementById('review-text-input').value.trim();
+                
+                btn.disabled = true;
+                btn.textContent = 'Submitting...';
+                
+                // Inserts into Supabase table 'event_reviews'
+                // A unique constraint (event_id, user_email) prevents duplicate ratings
+                const { error } = await supabase.from('event_reviews').insert([{
+                    event_id: currentEventId,
+                    user_email: userEmail,
+                    rating: currentSelectedRating,
+                    review_text: text || null
+                }]);
+                
+                if (error) {
+                    if (error.code === '23505') alert('You have already submitted a review for this event.');
+                    else alert('Error submitting review: ' + error.message);
+                    btn.disabled = false;
+                    btn.textContent = 'Submit';
+                } else {
+                    document.getElementById('write-review-container').classList.add('hidden');
+                    loadReviews(currentEventId);
+                }
+            });
+
+            /**
+             * loadReviews:
+             * Fetches and displays all reviews for an event.
+             * 1. Calculates the arithmetic average rating and renders visual star breakdown.
+             * 2. Fraud prevention / Verified Attendee gate:
+             *    Only allows submitting a review if:
+             *      a) The student logged in with campus email.
+             *      b) The student's ticket has `is_scanned === true` (physical gate presence confirmed).
+             *      c) The student has not already reviewed this event.
+             */
+            async function loadReviews(eventId) {
+                const list = document.getElementById('reviews-list');
+                const overviewContainer = document.getElementById('overall-rating-container');
+                const writeContainer = document.getElementById('write-review-container');
+                
+                list.innerHTML = '<div class="text-center py-6 text-gray-500 italic text-sm">Loading reviews...</div>';
+                overviewContainer.classList.add('hidden');
+                writeContainer.classList.add('hidden');
+                
+                // 1. Fetch reviews joined with student full name from 'profiles'
+                const { data: reviews, error } = await supabase
+                    .from('event_reviews')
+                    .select('*, profiles(full_name)')
+                    .eq('event_id', eventId)
+                    .order('created_at', { ascending: false });
+                    
+                if (error) {
+                    list.innerHTML = '<div class="text-red-500 text-sm text-center py-6">Error loading reviews.</div>';
+                    return;
+                }
+                
+                // 2. Attendance Gatekeeper Check: Ensure student physically attended before allowing review
+                if (userEmail) {
+                    const hasReviewed = reviews.some(r => r.user_email === userEmail);
+                    if (!hasReviewed) {
+                        // Check if they have a SCANNED ticket for this specific event
+                        const { data: tkt } = await supabase.from('tickets')
+                            .select('is_scanned')
+                            .eq('event_id', eventId)
+                            .eq('student_email', userEmail)
+                            .maybeSingle();
+                            
+                        if (tkt && tkt.is_scanned) {
+                            writeContainer.classList.remove('hidden');
+                            
+                            // Reset star selector state
+                            currentSelectedRating = 0;
+                            document.getElementById('review-text-input').value = '';
+                            document.getElementById('post-review-btn').disabled = true;
+                            document.getElementById('post-review-btn').textContent = 'Submit';
+                            document.querySelectorAll('.star-btn').forEach(b => {
+                                b.classList.add('text-gray-300');
+                                b.classList.remove('text-yellow-400');
+                            });
+                        }
+                    }
+                }
+                
+                if (reviews.length === 0) {
+                    list.innerHTML = `
+                        <div class="text-center py-10 theme-bg-base rounded-xl border theme-border">
+                            <span class="text-4xl mb-3 block">⭐</span>
+                            <p class="theme-text-muted font-medium text-sm">No reviews yet. Be the first to attend and rate!</p>
+                        </div>
+                    `;
+                    return;
+                }
+                
+                // 3. Compute arithmetic average rating (e.g. 4.8 / 5.0)
+                const avg = (reviews.reduce((acc, curr) => acc + curr.rating, 0) / reviews.length).toFixed(1);
+                document.getElementById('overall-rating-score').textContent = avg;
+                document.getElementById('overall-rating-count').textContent = `${reviews.length} Review${reviews.length > 1 ? 's' : ''}`;
+                
+                // Render visual stars for average score
+                let avgStars = '';
+                for (let i = 1; i <= 5; i++) {
+                    if (i <= Math.round(avg)) avgStars += '★';
+                    else avgStars += '☆';
+                }
+                document.getElementById('overall-rating-stars').textContent = avgStars;
+                overviewContainer.classList.remove('hidden');
+                
+                // 4. Render individual review cards
+                list.innerHTML = '';
+                reviews.forEach(r => {
+                    const name = r.profiles?.full_name || r.user_email.split('@')[0];
+                    const d = new Date(r.created_at).toLocaleString([], {month:'short', day:'numeric', year:'numeric'});
+                    const canDelete = userEmail && (userEmail === r.user_email || currentUserRole === 'super_admin');
+                    
+                    let rStars = '';
+                    for (let i=1; i<=5; i++) { rStars += i <= r.rating ? '★' : '☆'; }
+                    
+                    const li = document.createElement('div');
+                    li.className = 'theme-bg-surface p-5 rounded-xl border theme-border shadow-sm';
+                    li.innerHTML = `
+                        <div class="flex justify-between items-start mb-2">
+                            <div>
+                                <span class="font-bold theme-text-main text-sm block">${name} <span class="text-green-600 ml-1 text-xs font-black bg-green-100 px-1.5 py-0.5 rounded">Verified Attendee</span></span>
+                                <div class="text-yellow-400 text-sm mt-0.5">${rStars}</div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs text-gray-400 font-medium">${d}</span>
+                                ${canDelete ? `<button class="text-gray-300 hover:text-red-500 transition-colors delete-rev-btn" data-id="${r.id}" title="Delete review">🗑️</button>` : ''}
+                            </div>
+                        </div>
+                        ${r.review_text ? `<p class="theme-text-muted text-sm leading-relaxed mt-2">${r.review_text}</p>` : ''}
+                    `;
+                    list.appendChild(li);
+                });
+
+                // Delete review listener (for author or super_admin)
+                list.querySelectorAll('.delete-rev-btn').forEach(btn => {
+                    btn.addEventListener('click', async () => {
+                        if (confirm('Delete this review?')) {
+                            const { error } = await supabase.from('event_reviews').delete().eq('id', btn.getAttribute('data-id'));
+                            if (error) alert('Error deleting review.');
+                            else loadReviews(eventId);
+                        }
+                    });
+                });
+            }
+
+            // Auto-sync live events when device exits Airplane Mode
+            window.addEventListener('online', () => fetchEvents());
+        });
+    </script>
+</body>
+</html>
+
+
+
+

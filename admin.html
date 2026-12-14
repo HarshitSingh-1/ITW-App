@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - BookMyCollege</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+        <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        theme: {
+                            base: 'var(--bg-base)',
+                            surface: 'var(--bg-surface)',
+                            text: 'var(--text-main)',
+                            muted: 'var(--text-muted)',
+                            border: 'var(--border-color)',
+                            accent: 'var(--accent-main)',
+                            hover: 'var(--accent-hover)'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <script>
+        const savedTheme = localStorage.getItem('app-theme') || 'light';
+        document.documentElement.setAttribute('data-theme', savedTheme);
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="style.css">
+    <style> body { visibility: hidden; } </style>
+</head>
+<body class="theme-bg-base min-h-screen theme-text-main transition-colors duration-300">
+    <!-- Navbar (Responsive Desktop & Mobile) -->
+    <nav class="theme-nav-glass backdrop-blur-xl shadow-[0_4px_30px_rgba(0,0,0,0.02)] border-b theme-border sticky top-0 z-50 transition-all">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16">
+                <div class="flex items-center space-x-8">
+                    <!-- Brand Logo -->
+                    <h1 class="text-2xl font-black text-theme-accent tracking-tighter cursor-pointer hover:scale-105 transition-transform" onclick="window.location.href='index.html'">BookMy<span class="text-indigo-600 dark:text-indigo-400">College</span></h1>
+                    <!-- Desktop Navigation Links (Visible on screens >= 768px) -->
+                    <div class="hidden md:flex space-x-4">
+                        <a href="index.html" class="theme-text-muted hover:text-theme-text font-medium px-3 py-2 transition-colors">Home</a>
+                        <a href="wallet.html" class="theme-text-muted hover:text-theme-text font-medium px-3 py-2 transition-colors">My Wallet</a>
+                        <a href="history.html" class="theme-text-muted hover:text-theme-text font-medium px-3 py-2 transition-colors">History</a>
+                        <a href="admin.html" class="admin-link text-red-600 hover:text-red-800 font-bold px-3 py-2 hidden transition-colors">Admin Portal</a>
+                        <a href="scanner.html" id="nav-scanner" class="nav-scanner-link hidden text-green-600 hover:text-green-800 font-bold px-3 py-2 transition-colors">Scanner Mode</a>
+                    </div>
+                </div>
+                <!-- Right Action Bar: Theme Switcher, Email Display, Logout & Mobile Hamburger Toggle -->
+                <div class="flex items-center space-x-2 sm:space-x-4">
+                    <!-- Theme Switcher (Light / Dark) -->
+                    <select id="theme-selector" class="theme-bg-surface theme-text-main theme-border border rounded-lg text-sm px-2 py-1 font-medium focus:outline-none focus:ring-2 focus:ring-theme-accent cursor-pointer">
+                        <option value="light">&#x2600;&#xFE0F; Light</option>
+                        <option value="dark">&#x1F319; Dark</option>
+                    </select>
+
+                    <span id="user-email-display" class="text-sm theme-text-muted hidden md:block font-medium"></span>
+                    <button id="logout-btn" class="bg-red-50 hover:bg-red-100 text-red-600 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-xs sm:text-sm font-bold transition-colors">Log Out</button>
+
+                    <!-- Mobile Hamburger Button (Visible on phones < 768px) -->
+                    <button id="mobile-menu-btn" class="md:hidden p-2 rounded-xl border theme-border theme-text-main hover:theme-bg-surface focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors" aria-label="Toggle Navigation Menu">
+                        <svg id="hamburger-icon" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 6h16M4 12h16M4 18h16"></path>
+                        </svg>
+                        <svg id="close-icon" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mobile Navigation Dropdown Menu -->
+            <div id="mobile-menu" class="hidden md:hidden border-t theme-border py-3 px-2 space-y-1.5 theme-bg-surface rounded-b-2xl shadow-xl">
+                <a href="index.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium theme-text-muted hover:theme-text-main hover:theme-bg-base transition-colors">
+                    <span class="text-base">🏠</span> Home Feed
+                </a>
+                <a href="wallet.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium theme-text-muted hover:theme-text-main hover:theme-bg-base transition-colors">
+                    <span class="text-base">🎟️</span> My Ticket Wallet
+                </a>
+                <a href="history.html" class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-medium theme-text-muted hover:theme-text-main hover:theme-bg-base transition-colors">
+                    <span class="text-base">📜</span> Event History
+                </a>
+                <a href="admin.html" class="admin-link flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-bold text-red-600 bg-red-50 dark:bg-red-950/40">
+                    <span class="text-base">⚡</span> Admin & Organizer Portal
+                </a>
+                <a href="scanner.html" class="nav-scanner-link hidden flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-bold text-green-600 hover:bg-green-50 dark:hover:bg-green-950/30 transition-colors">
+                    <span class="text-base">📷</span> Gatekeeper Scanner
+                </a>
+                <div class="pt-2 border-t theme-border mt-2 px-3">
+                    <span class="user-email-mobile text-xs theme-text-muted block truncate font-mono"></span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="p-4 sm:p-8 max-w-6xl mx-auto">
+        
+        <!-- Access Denied -->
+        <div id="access-denied" class="hidden text-center py-20">
+            <svg class="mx-auto h-16 w-16 text-red-500 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+            <h2 class="text-2xl font-bold theme-text-main">Access Denied</h2>
+            <p class="theme-text-muted mt-2">You do not have Organizer or Admin privileges.</p>
+        </div>
+
+        <!-- Dashboard Content -->
+        <div id="dashboard-content" class="hidden">
+            
+            <div id="notification-banner" class="hidden mb-6 p-4 rounded-lg text-sm font-medium"></div>
+
+            <!-- Tabs -->
+            <div class="flex space-x-6 border-b theme-border mb-8 overflow-x-auto">
+                <button id="tab-events" class="border-b-2 border-blue-600 text-blue-600 font-semibold pb-3 px-1 whitespace-nowrap">My Events</button>
+                <button id="tab-create" class="border-b-2 border-transparent theme-text-muted hover:theme-text-main font-medium pb-3 px-1 whitespace-nowrap">Create Event</button>
+                <button id="tab-roles" class="border-b-2 border-transparent theme-text-muted hover:theme-text-main font-medium pb-3 px-1 whitespace-nowrap hidden">Role Management</button>
+            </div>
+
+            <!-- View: Events List -->
+            <div id="view-events">
+                <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+                    <div>
+                        <h2 class="text-xl font-bold theme-text-main">Manage Events</h2>
+                        <p class="text-sm theme-text-muted" id="events-count">Loading...</p>
+                    </div>
+                    <a href="scanner.html" class="bg-green-600 hover:bg-green-700 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-xl flex items-center gap-2 shadow-sm transition active:scale-95">
+                        <span>📷</span> Open Scanner Mode
+                    </a>
+                </div>
+                <div id="events-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+            </div>
+
+            <!-- View: Manage Single Event (Attendees) -->
+            <div id="view-manage" class="hidden">
+                <button id="btn-back" class="text-blue-600 hover:underline font-medium text-sm mb-6 flex items-center">
+                    <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+                    Back to Events
+                </button>
+                
+                <div class="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-3 mb-6">
+                    <div>
+                        <h2 class="text-2xl font-extrabold theme-text-main" id="manage-title">Event Title</h2>
+                        <p class="theme-text-muted text-sm mt-1" id="manage-stats">0 Booked / 0 Capacity</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <a href="scanner.html" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-4 rounded shadow-sm text-sm flex items-center gap-1.5 transition-colors">
+                            <span>📷</span> Scanner Mode
+                        </a>
+                        <button id="btn-export-csv" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded shadow-sm text-sm flex items-center transition-colors">
+                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                            Export to CSV
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Notice Board Management -->
+                <div class="theme-bg-surface p-4 rounded-xl shadow-sm border theme-border mb-8 flex flex-col md:flex-row gap-6">
+                    <div class="flex-grow">
+                        <h4 class="text-sm font-bold theme-text-main mb-2">Post Event Notice 📢</h4>
+                        <p class="text-xs theme-text-muted mb-3">Broadcast urgent updates (venue change, delays, etc.) to all attendees.</p>
+                        <form id="post-notice-form" class="flex flex-col sm:flex-row gap-2">
+                            <input type="text" id="notice-text" required placeholder="e.g. Venue shifted to Auditorium 2" class="text-sm border theme-border rounded-lg px-3 py-2 flex-grow focus:ring-blue-500">
+                            <button type="submit" class="bg-blue-600 text-white text-sm font-bold py-2 px-4 rounded-lg hover:bg-blue-700 whitespace-nowrap">Post Notice</button>
+                        </form>
+                    </div>
+                    <div class="flex-grow md:max-w-md">
+                        <h4 class="text-sm font-bold theme-text-main mb-2">Active Notices</h4>
+                        <ul id="active-notices-list" class="space-y-2 max-h-32 overflow-y-auto text-sm">
+                            <li class="theme-text-muted text-xs italic">Loading...</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Graphical Analytics & Gatekeeper Management -->
+                <div id="analytics-panel" class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8 hidden">
+                    <!-- Gatekeeper Assignment -->
+                    <div class="theme-bg-base p-4 rounded-lg shadow-sm border theme-border flex flex-col md:col-span-1">
+                        <h4 class="text-sm font-bold theme-text-main mb-2">Assign Gatekeeper</h4>
+                        <p class="text-xs theme-text-muted mb-3">Restrict who can scan tickets for this event.</p>
+                        <form id="assign-gk-form" class="flex flex-col gap-2 mt-auto">
+                            <input type="email" id="gk-email" required placeholder="Gatekeeper Email" class="text-sm border theme-border rounded px-2 py-1.5 w-full">
+                            <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold py-2 rounded-lg transition-colors w-full">Add Access</button>
+                        </form>
+                        <ul id="assigned-gk-list" class="mt-4 space-y-1 text-xs theme-text-main"></ul>
+                    </div>
+
+                    <div class="theme-bg-surface p-4 rounded-lg shadow-sm border theme-border flex flex-col items-center">
+                        <h4 class="text-sm font-bold theme-text-muted mb-2">Gender</h4>
+                        <div class="w-full h-40 relative"><canvas id="chart-gender"></canvas></div>
+                    </div>
+                    <div class="theme-bg-surface p-4 rounded-lg shadow-sm border theme-border flex flex-col items-center">
+                        <h4 class="text-sm font-bold theme-text-muted mb-2">Branch</h4>
+                        <div class="w-full h-40 relative"><canvas id="chart-branch"></canvas></div>
+                    </div>
+                    <div class="theme-bg-surface p-4 rounded-lg shadow-sm border theme-border flex flex-col items-center">
+                        <h4 class="text-sm font-bold theme-text-muted mb-2">Batch</h4>
+                        <div class="w-full h-40 relative"><canvas id="chart-batch"></canvas></div>
+                    </div>
+                </div>
+
+                <div class="theme-bg-surface shadow-sm border theme-border rounded-lg overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-gray-200">
+                            <thead class="theme-bg-base">
+                                <tr>
+                                    <th class="px-6 py-3 text-left text-xs font-medium theme-text-muted uppercase tracking-wider">Student Name</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium theme-text-muted uppercase tracking-wider">Email</th>
+                                    <th class="px-6 py-3 text-left text-xs font-medium theme-text-muted uppercase tracking-wider">Batch & Branch</th>
+                                    <th id="th-status" class="px-6 py-3 text-left text-xs font-medium theme-text-muted uppercase tracking-wider">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="attendees-table" class="theme-bg-surface divide-y divide-gray-200">
+                                <!-- JS Injection -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="attendees-loading" class="text-center py-8 theme-text-muted">Loading attendees...</div>
+                </div>
+            </div>
+
+            <!-- View: Create Event -->
+            <div id="view-create" class="hidden">
+                <form id="create-event-form" class="theme-bg-surface p-6 rounded-xl shadow-sm border theme-border max-w-2xl mx-auto">
+                    <h3 class="text-lg font-bold mb-4 border-b pb-2 theme-text-main theme-border">Create New Event</h3>
+                    <div class="space-y-5">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-sm font-medium theme-text-main">Event Title *</label>
+                                <input type="text" id="title" required class="glass-input mt-1 block w-full rounded-xl py-3 px-4">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium theme-text-main">Category *</label>
+                                <select id="category" required class="glass-input mt-1 block w-full rounded-xl py-3 px-4">
+                                    <option value="General">General & Social</option>
+                                    <option value="Technical">Technical & Coding</option>
+                                    <option value="Cultural">Cultural</option>
+                                    <option value="Sports">Sports & Esports</option>
+                                    <option value="Workshop">Workshops & Talks</option>
+                                    <option value="Donations">Donations & Crowdfunding</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-sm font-medium theme-text-main">Start Date & Time *</label>
+                                <input type="datetime-local" id="event_date" required class="glass-input mt-1 block w-full rounded-xl py-3 px-4">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium theme-text-main">End Date & Time</label>
+                                <input type="datetime-local" id="event_end_date" class="glass-input mt-1 block w-full rounded-xl py-3 px-4">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                            <div>
+                                <label id="lbl-total-capacity" class="block text-sm font-medium theme-text-main">Total Capacity *</label>
+                                <input type="number" id="total_capacity" min="1" required class="glass-input mt-1 block w-full rounded-xl py-3 px-4">
+                            </div>
+                            <div>
+                                <label id="lbl-price" class="block text-sm font-medium theme-text-main">Ticket Price (₹) *</label>
+                                <input type="number" id="price" min="0" required class="glass-input mt-1 block w-full rounded-xl py-3 px-4" placeholder="0 for Free Entry">
+                            </div>
+                            <div>
+                                <label id="lbl-venue" class="block text-sm font-medium theme-text-main">Venue *</label>
+                                <input type="text" id="venue" required class="glass-input mt-1 block w-full rounded-xl py-3 px-4">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium theme-text-main">Poster Image (Upload)</label>
+                            <input type="file" id="poster_file" accept="image/*" class="mt-1 block w-full text-sm theme-text-muted file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 border theme-border rounded-md py-1 px-2">
+                            <p class="text-xs theme-text-muted mt-1">Upload a local image from your device.</p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium theme-text-main">Scanner Unlock Time</label>
+                            <div class="flex items-center mt-1">
+                                <input type="number" id="scan_buffer" min="0" required value="120" class="block w-24 border theme-border rounded-md shadow-sm py-2 px-3 mr-2">
+                                <span class="text-sm theme-text-muted">minutes before the event</span>
+                            </div>
+                            <p class="text-xs theme-text-muted mt-1">Gatekeepers can only scan tickets starting this many minutes before the event date (and until the end of the day).</p>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium theme-text-main">Description</label>
+                            <textarea id="description" rows="3" class="glass-input mt-1 block w-full rounded-xl py-3 px-4"></textarea>
+                        </div>
+                        <!-- Certificate Option -->
+                        <div class="flex items-start space-x-3 p-4 rounded-xl border theme-border theme-bg-base">
+                            <input type="checkbox" id="has_certificate" class="mt-1 w-5 h-5 text-blue-600 rounded focus:ring-blue-500 border-gray-300 cursor-pointer">
+                            <div>
+                                <label for="has_certificate" class="font-bold text-sm theme-text-main cursor-pointer flex items-center gap-1.5">
+                                    <span>🎓</span> Issue Participation Certificates
+                                </label>
+                                <p class="text-xs theme-text-muted mt-0.5">When enabled, students whose tickets are scanned at the venue can generate & download their verified Certificate of Participation.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="submit" id="submit-btn" class="mt-6 w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg transition-colors">
+                        Publish Event
+                    </button>
+                </form>
+            </div>
+
+            <!-- View: Role Management (Super Admin) -->
+            <div id="view-roles" class="hidden max-w-2xl mx-auto">
+                <div class="theme-bg-surface p-6 rounded-xl shadow-sm border theme-border">
+                    <h3 class="text-lg font-bold mb-2 theme-text-main">Promote User Roles</h3>
+                    <p class="text-sm theme-text-muted mb-6">Assign special privileges to students. They must have logged in at least once to have a profile.</p>
+                    
+                    <form id="role-form" class="flex flex-col sm:flex-row sm:items-end gap-3 sm:gap-4">
+                        <div class="flex-grow w-full">
+                            <label class="block text-sm font-medium theme-text-main">Student Email</label>
+                            <input type="email" id="role-email" required placeholder="email@iiitnr.edu.in" class="glass-input mt-1 block w-full rounded-xl py-3 px-4">
+                        </div>
+                        <div class="w-full sm:w-auto">
+                            <label class="block text-sm font-medium theme-text-main">New Role</label>
+                            <select id="role-select" required class="glass-input mt-1 block w-full rounded-xl py-3 px-4">
+                                <option value="organizer">Organizer</option>
+                                <option value="student">Student (Revoke)</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="w-full sm:w-auto bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-5 rounded-xl h-[46px] mb-[1px] transition-colors">Update</button>
+                    </form>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script src="app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async () => {
+                        const themeSelector = document.getElementById('theme-selector');
+            if (themeSelector) {
+                themeSelector.value = localStorage.getItem('app-theme') || 'light';
+                themeSelector.addEventListener('change', (e) => {
+                    const newTheme = e.target.value;
+                    document.documentElement.setAttribute('data-theme', newTheme);
+                    localStorage.setItem('app-theme', newTheme);
+                });
+            }
+            const supabase = window.app.supabase;
+            let currentUserRole = 'student';
+            let currentUserEmail = '';
+            let currentEventIdForExport = null;
+            let currentAttendeesData = [];
+
+            const notif = document.getElementById('notification-banner');
+            
+            function showNotif(msg, type = 'success') {
+                notif.textContent = msg;
+                notif.className = `mb-6 p-4 rounded-lg text-sm font-medium block ${type === 'success' ? 'bg-green-50 text-green-800 border-green-200' : 'bg-red-50 text-red-800 border-red-200'} border`;
+                setTimeout(() => notif.classList.add('hidden'), 5000);
+            }
+
+            // Auth Check
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) {
+                document.body.style.visibility = 'visible';
+                return;
+            }
+            currentUserEmail = session.user.email;
+            if(document.getElementById('user-email-display')) document.getElementById('user-email-display').textContent = currentUserEmail;
+
+            // =========================================================================
+            // ROLE-BASED ACCESS CONTROL (RBAC) & SESSION VERIFICATION
+            // =========================================================================
+            // Fetch logged-in user's role from Supabase 'profiles'
+            const { data: profile } = await supabase.from('profiles').select('role').eq('email', currentUserEmail).single();
+            if (profile) currentUserRole = profile.role;
+
+            // Security Gate: Block regular students from viewing the admin dashboard
+            if (currentUserRole === 'student') {
+                document.getElementById('access-denied').classList.remove('hidden');
+                document.body.style.visibility = 'visible';
+                return;
+            }
+            // Gatekeepers only have scanner permissions; redirect them directly to camera scanner
+            if (currentUserRole === 'gatekeeper') {
+                window.location.href = 'scanner.html';
+                return;
+            }
+
+            // Grant access: User is either 'super_admin' or 'organizer'
+            document.getElementById('dashboard-content').classList.remove('hidden');
+            document.querySelectorAll('.nav-scanner-link').forEach(el => el.classList.remove('hidden'));
+            document.body.style.visibility = 'visible';
+
+            // Role Management tab visibility:
+            // Super Admins can promote any user to organizer or super_admin.
+            // Organizers can assign gatekeepers, but cannot promote other users to organizer.
+            if (currentUserRole === 'super_admin' || currentUserRole === 'organizer') {
+                document.getElementById('tab-roles').classList.remove('hidden');
+                
+                if (currentUserRole === 'organizer') {
+                    const orgOption = document.querySelector('#role-select option[value="organizer"]');
+                    if (orgOption) orgOption.remove();
+                }
+            } else {
+                const tabRoles = document.getElementById('tab-roles');
+                const viewRoles = document.getElementById('view-roles');
+                if (tabRoles) tabRoles.remove();
+                if (viewRoles) viewRoles.remove();
+            }
+
+            /**
+             * loadNotices:
+             * Fetches and displays active broadcast notices for an event.
+             * Organizers can delete their notices in real-time.
+             */
+            async function loadNotices(eventId) {
+                const list = document.getElementById('active-notices-list');
+                list.innerHTML = '<li class="theme-text-muted text-xs italic">Loading notices...</li>';
+                
+                const { data: notices, error } = await supabase.from('event_notices').select('*').eq('event_id', eventId).order('created_at', { ascending: false });
+                
+                if (error) {
+                    list.innerHTML = '<li class="text-red-500 text-xs">Error loading notices</li>';
+                    return;
+                }
+                if (notices.length === 0) {
+                    list.innerHTML = '<li class="theme-text-muted italic text-xs">No active notices.</li>';
+                    return;
+                }
+                
+                list.innerHTML = '';
+                notices.forEach(n => {
+                    const li = document.createElement('li');
+                    li.className = "flex justify-between items-start border-b pb-2 break-words text-xs";
+                    const d = new Date(n.created_at).toLocaleString([], {month:'short', day:'numeric', hour:'2-digit', minute:'2-digit'});
+                    li.innerHTML = `
+                        <div class="pr-2"><span class="font-bold theme-text-main block">${d}</span><span class="theme-text-main">${n.notice_text}</span></div>
+                        <button title="Delete Notice" class="text-red-500 hover:text-red-700 font-bold ml-2 delete-notice-btn flex-shrink-0" data-id="${n.id}">🗑️</button>
+                    `;
+                    list.appendChild(li);
+                });
+
+                list.querySelectorAll('.delete-notice-btn').forEach(btn => {
+                    btn.addEventListener('click', async (e) => {
+                        if (confirm('Delete this notice?')) {
+                            const { error: delErr } = await supabase.from('event_notices').delete().eq('id', btn.getAttribute('data-id'));
+                            if (delErr) alert('Error deleting notice');
+                            else loadNotices(eventId);
+                        }
+                    });
+                });
+            }
+
+            // =========================================================================
+            // SINGLE PAGE TAB ROUTER
+            // =========================================================================
+            const tabs = {
+                events: { btn: document.getElementById('tab-events'), view: document.getElementById('view-events') },
+                create: { btn: document.getElementById('tab-create'), view: document.getElementById('view-create') },
+                roles: { btn: document.getElementById('tab-roles'), view: document.getElementById('view-roles') },
+                manage: { view: document.getElementById('view-manage') } 
+            };
+
+            function switchTab(activeTabId) {
+                // Hide all views, reset all navigation buttons
+                Object.keys(tabs).forEach(key => {
+                    if(tabs[key].view) tabs[key].view.classList.add('hidden');
+                    if(tabs[key].btn) {
+                        tabs[key].btn.className = 'border-b-2 border-transparent theme-text-muted hover:theme-text-main font-medium pb-3 px-1 whitespace-nowrap';
+                    }
+                });
+                // Activate target tab
+                if (activeTabId !== 'manage') {
+                    tabs[activeTabId].btn.className = 'border-b-2 border-blue-600 text-blue-600 font-semibold pb-3 px-1 whitespace-nowrap';
+                }
+                tabs[activeTabId].view.classList.remove('hidden');
+                
+                if (activeTabId === 'events') fetchEvents();
+            }
+
+            if (tabs.events.btn) tabs.events.btn.addEventListener('click', () => switchTab('events'));
+            if (tabs.create.btn) tabs.create.btn.addEventListener('click', () => switchTab('create'));
+            if (tabs.roles.btn) tabs.roles.btn.addEventListener('click', () => switchTab('roles'));
+            document.getElementById('btn-back').addEventListener('click', () => switchTab('events'));
+
+            // Chart.js instances for dynamic re-rendering
+            let chartGender, chartBranch, chartBatch;
+
+            /**
+             * fetchEvents:
+             * Queries events for the admin portal:
+             * - Super Admins: Queries all campus events and joins organizer profile names.
+             * - Organizers: Filtered to only show events created by their email.
+             */
+            async function fetchEvents() {
+                let query = supabase.from('events').select('*').order('created_at', { ascending: false });
+                if (currentUserRole !== 'super_admin') {
+                    query = query.eq('organizer_email', currentUserEmail);
+                }
+                
+                const { data: events, error } = await query;
+                if (error) { console.error(error); return; }
+
+                // Super Admin: Retrieve organizer names from profiles
+                let orgMap = {};
+                if (currentUserRole === 'super_admin' && events.length > 0) {
+                    const emails = [...new Set(events.map(e => e.organizer_email))];
+                    const { data: orgs } = await supabase.from('profiles').select('email, full_name').in('email', emails);
+                    if (orgs) {
+                        orgs.forEach(o => orgMap[o.email] = o.full_name);
+                    }
+                }
+
+                document.getElementById('events-count').textContent = `Showing ${events.length} events`;
+                const grid = document.getElementById('events-grid');
+                grid.innerHTML = '';
+
+                events.forEach(event => {
+                    const fill = Math.round((event.tickets_sold / event.total_capacity) * 100) || 0;
+                    const orgName = currentUserRole === 'super_admin' ? (orgMap[event.organizer_email] || event.organizer_email) : '';
+                    const imgUrl = event.poster_url || 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?q=80&w=800&auto=format&fit=crop';
+                    const dateObj = new Date(event.event_date);
+                    let dateDisplay = dateObj.toLocaleDateString('en-GB');
+                    if (event.event_end_date) {
+                        const eD = new Date(event.event_end_date);
+                        if (dateObj.toDateString() !== eD.toDateString()) {
+                            dateDisplay += ` - ${eD.toLocaleDateString('en-GB')}`;
+                        }
+                    }
+                    
+                    const card = document.createElement('div');
+                    card.className = 'theme-bg-surface rounded-xl shadow-sm border theme-border p-5 hover:shadow-md cursor-pointer transition-shadow flex flex-col h-full';
+                    card.onclick = () => openManageEvent(event);
+                    card.innerHTML = `
+                        <div class="h-32 -mx-5 -mt-5 mb-4 relative overflow-hidden rounded-t-xl">
+                            <img src="${imgUrl}" class="w-full h-full object-cover">
+                            <div class="absolute inset-0 bg-black/20"></div>
+                            ${event.category && event.category !== 'General' ? `<span class="absolute top-2 right-2 bg-blue-600 text-white text-xs font-bold px-2 py-1 rounded">${event.category}</span>` : ''}
+                        </div>
+                        <h3 class="font-bold text-lg theme-text-main leading-tight mb-1 line-clamp-1">${event.title}</h3>
+                        ${orgName ? `<p class="text-xs text-blue-600 font-semibold mb-2 line-clamp-1">By: ${orgName}</p>` : ''}
+                        <p class="text-sm theme-text-muted mb-2">📅 ${dateDisplay} • 📍 ${event.venue || 'TBA'}</p>
+                        <div class="mt-auto">
+                            <div class="flex justify-between text-xs font-medium theme-text-muted mb-1">
+                                <span>${event.tickets_sold} Booked</span>
+                                <span>${fill}% Full</span>
+                            </div>
+                            <div class="w-full theme-bg-base rounded-full h-1.5"><div class="bg-blue-600 h-1.5 rounded-full transition-all" style="width: ${fill}%"></div></div>
+                            <button class="mt-4 w-full border theme-border rounded-md py-1.5 text-sm font-medium theme-text-main hover:theme-bg-base theme-bg-surface">Manage Event</button>
+                        </div>
+                    `;
+                    grid.appendChild(card);
+                });
+            }
+
+            // =========================================================================
+            // EVENT MANAGEMENT CONSOLE (ATTENDEES, GATEKEEPERS & ANALYTICS)
+            // =========================================================================
+            /**
+             * openManageEvent:
+             * Opens the detailed backend dashboard for a selected event.
+             * Features:
+             * 1. Mode Switcher:
+             *    - 'Donations': Queries `event_donations`, calculates total collected vs financial goal,
+             *      and lists donor names, batch, branch, and contribution amounts.
+             *    - Standard Event: Queries `tickets`, joins `profiles`, lists attendance status (Scanned vs Pending).
+             * 2. Gatekeeper Delegation: Assigns trusted volunteers to scan tickets at the door via `assign_event_gatekeeper` RPC.
+             * 3. Demographic Analytics: Visualizes gender, branch, and graduating batch distributions via Chart.js.
+             * 4. Notice Board Broadcast: Allows organizers to post live updates directly to students.
+             */
+            async function openManageEvent(event) {
+                switchTab('manage');
+                document.getElementById('manage-title').textContent = event.title + (event.category === 'Donations' ? ' 🤝 (Donations)' : '');
+                if (document.getElementById('th-status')) {
+                    document.getElementById('th-status').textContent = event.category === 'Donations' ? 'Amount' : 'Status';
+                }
+                
+                const tbody = document.getElementById('attendees-table');
+                const loading = document.getElementById('attendees-loading');
+                const analyticsPanel = document.getElementById('analytics-panel');
+                
+                tbody.innerHTML = '';
+                loading.classList.remove('hidden');
+                analyticsPanel.classList.add('hidden');
+
+                // ---------------------------------------------------------------------
+                // BRANCH A: CROWDFUNDING & DONATION CAMPAIGN ANALYTICS
+                // ---------------------------------------------------------------------
+                if (event.category === 'Donations') {
+                    try {
+                        const { data: donations, error: dErr } = await supabase
+                            .from('event_donations')
+                            .select('*')
+                            .eq('event_id', event.id)
+                            .order('created_at', { ascending: false });
+
+                        if (dErr) throw dErr;
+
+                        const totalCollected = (donations || []).reduce((sum, d) => sum + (d.amount || 0), 0);
+                        const goalStr = event.price > 0 ? ` / ₹${event.price.toLocaleString()} Goal` : '';
+                        document.getElementById('manage-stats').textContent = `Total Raised: ₹${totalCollected.toLocaleString()}${goalStr} (${donations ? donations.length : 0} Contributions)`;
+
+                        if (!donations || donations.length === 0) {
+                            loading.textContent = 'No contributions received yet.';
+                            return;
+                        }
+
+                        // Join donor profiles
+                        const emails = [...new Set(donations.map(d => d.student_email))];
+                        const { data: profiles } = await supabase.from('profiles').select('*').in('email', emails);
+                        const profileMap = {};
+                        if (profiles) profiles.forEach(p => profileMap[p.email] = p);
+
+                        loading.classList.add('hidden');
+                        analyticsPanel.classList.remove('hidden');
+
+                        // Demographic aggregation accumulators
+                        const genders = { Male: 0, Female: 0, Other: 0, 'N/A': 0 };
+                        const branches = { CSE: 0, ECE: 0, DSAI: 0, 'N/A': 0 };
+                        const batches = {};
+
+                        currentEventIdForExport = event.title + '_Donations';
+                        currentAttendeesData = donations.map(d => {
+                            const p = profileMap[d.student_email] || {};
+                            genders[p.gender || 'N/A'] = (genders[p.gender || 'N/A'] || 0) + 1;
+                            branches[p.branch || 'N/A'] = (branches[p.branch || 'N/A'] || 0) + 1;
+                            batches[p.batch || 'N/A'] = (batches[p.batch || 'N/A'] || 0) + 1;
+
+                            return {
+                                name: p.full_name || 'Anonymous Student',
+                                email: d.student_email,
+                                batch: p.batch || 'N/A',
+                                branch: p.branch || 'N/A',
+                                gender: p.gender || 'N/A',
+                                amount: d.amount,
+                                date: new Date(d.created_at).toLocaleDateString('en-GB')
+                            };
+                        });
+
+                        currentAttendeesData.forEach(row => {
+                            const tr = document.createElement('tr');
+                            tr.innerHTML = `
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-medium theme-text-main">${row.name}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm theme-text-muted">${row.email}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm theme-text-muted">${row.batch} - ${row.branch}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-green-600">₹${row.amount}</td>
+                            `;
+                            tbody.appendChild(tr);
+                        });
+
+                        // Render Chart.js Demographics for donors
+                        renderCharts(genders, branches, batches);
+
+                        // Broadcast Notice Posting
+                        loadNotices(event.id);
+                        const noticeForm = document.getElementById('post-notice-form');
+                        const newNoticeForm = noticeForm.cloneNode(true);
+                        noticeForm.parentNode.replaceChild(newNoticeForm, noticeForm);
+                        newNoticeForm.addEventListener('submit', async (e) => {
+                            e.preventDefault();
+                            const text = document.getElementById('notice-text').value.trim();
+                            if (!text) return;
+                            const { error } = await supabase.from('event_notices').insert([{
+                                event_id: event.id,
+                                notice_text: text
+                            }]);
+                            if (error) alert('Error posting notice');
+                            else {
+                                document.getElementById('notice-text').value = '';
+                                loadNotices(event.id);
+                            }
+                        });
+
+                        return;
+                    } catch (err) {
+                        console.error('Error loading donations:', err);
+                        loading.textContent = 'Failed to load contributions.';
+                        return;
+                    }
+                }
+
+                // ---------------------------------------------------------------------
+                // BRANCH B: STANDARD EVENT TICKET ROSTER & ATTENDANCE TRACKER
+                // ---------------------------------------------------------------------
+                document.getElementById('manage-stats').textContent = `${event.tickets_sold} Booked / ${event.total_capacity} Capacity`;
+                loading.textContent = 'Loading attendees...';
+
+                // Always load Notices & Gatekeeper Controls even when 0 tickets are booked yet
+                loadNotices(event.id);
+                const noticeFormZero = document.getElementById('post-notice-form');
+                const newNoticeFormZero = noticeFormZero.cloneNode(true);
+                noticeFormZero.parentNode.replaceChild(newNoticeFormZero, noticeFormZero);
+                newNoticeFormZero.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const text = document.getElementById('notice-text').value.trim();
+                    if (!text) return;
+                    const { error } = await supabase.from('event_notices').insert([{ event_id: event.id, notice_text: text }]);
+                    if (error) alert('Error posting notice');
+                    else {
+                        document.getElementById('notice-text').value = '';
+                        loadNotices(event.id);
+                    }
+                });
+
+                const gkListZero = document.getElementById('assigned-gk-list');
+                gkListZero.innerHTML = '';
+                const { data: gksZero } = await supabase.from('event_gatekeepers').select('gatekeeper_email').eq('event_id', event.id);
+                if (gksZero && gksZero.length > 0) {
+                    gksZero.forEach(g => {
+                        const li = document.createElement('li');
+                        li.className = 'flex justify-between items-center border-b pb-1 break-all';
+                        li.innerHTML = `<span>✅ ${g.gatekeeper_email}</span> <button title="Revoke Access" class="text-red-500 hover:text-red-700 font-bold ml-2 text-lg leading-none revoke-btn" data-email="${g.gatekeeper_email}">✕</button>`;
+                        gkListZero.appendChild(li);
+                    });
+                    gkListZero.querySelectorAll('.revoke-btn').forEach(btn => {
+                        btn.addEventListener('click', async () => {
+                            const targetEmail = btn.getAttribute('data-email');
+                            if (confirm(`Revoke scanner access for ${targetEmail}?`)) {
+                                const { error } = await supabase.from('event_gatekeepers').delete().eq('event_id', event.id).eq('gatekeeper_email', targetEmail);
+                                if (error) alert(`Error revoking access: ${error.message}`);
+                                else openManageEvent(event);
+                            }
+                        });
+                    });
+                } else {
+                    gkListZero.innerHTML = '<li class="theme-text-muted italic text-sm">No gatekeepers assigned.</li>';
+                }
+
+                const gkFormZero = document.getElementById('assign-gk-form');
+                const newGkFormZero = gkFormZero.cloneNode(true);
+                gkFormZero.parentNode.replaceChild(newGkFormZero, gkFormZero);
+                newGkFormZero.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const email = document.getElementById('gk-email').value.trim();
+                    const { error } = await supabase.rpc('assign_event_gatekeeper', { p_event_id: event.id, p_email: email });
+                    if (error) alert(`Error: ${error.message}`);
+                    else {
+                        document.getElementById('gk-email').value = '';
+                        openManageEvent(event);
+                    }
+                });
+
+                analyticsPanel.classList.remove('hidden');
+
+                try {
+                    const { data: tickets, error: tErr } = await supabase.from('tickets').select('*').eq('event_id', event.id);
+                    if (tErr) throw tErr;
+
+                    if (tickets.length === 0) {
+                        loading.textContent = 'No one has booked a ticket yet.';
+                        currentAttendeesData = [];
+                        renderCharts({ Male: 0, Female: 0, Other: 0, 'N/A': 0 }, { CSE: 0, ECE: 0, DSAI: 0, 'N/A': 0 }, {});
+                        return;
+                    }
+
+                    const emails = tickets.map(t => t.student_email);
+                    const { data: profiles, error: pErr } = await supabase.from('profiles').select('*').in('email', emails);
+                    if (pErr) throw pErr;
+
+                    const profileMap = {};
+                    profiles.forEach(p => profileMap[p.email] = p);
+
+                    loading.classList.add('hidden');
+                    analyticsPanel.classList.remove('hidden');
+                    
+                    // Demographic counters
+                    const genders = { Male: 0, Female: 0, Other: 0, 'N/A': 0 };
+                    const branches = { CSE: 0, ECE: 0, DSAI: 0, 'N/A': 0 };
+                    const batches = {};
+
+                    // Prepare attendee dataset for CSV export
+                    currentEventIdForExport = event.title;
+                    currentAttendeesData = tickets.map(t => {
+                        const p = profileMap[t.student_email] || {};
+                        
+                        // Count demographics
+                        genders[p.gender || 'N/A'] = (genders[p.gender || 'N/A'] || 0) + 1;
+                        branches[p.branch || 'N/A'] = (branches[p.branch || 'N/A'] || 0) + 1;
+                        batches[p.batch || 'N/A'] = (batches[p.batch || 'N/A'] || 0) + 1;
+
+                        return {
+                            name: p.full_name || 'Unknown',
+                            email: t.student_email,
+                            batch: p.batch || 'N/A',
+                            branch: p.branch || 'N/A',
+                            gender: p.gender || 'N/A',
+                            scanned: t.is_scanned
+                        };
+                    });
+
+                    // =================================================================
+                    // GATEKEEPER ACCESS DELEGATION
+                    // =================================================================
+                    const gkList = document.getElementById('assigned-gk-list');
+                    gkList.innerHTML = '';
+                    const { data: gks } = await supabase.from('event_gatekeepers').select('gatekeeper_email').eq('event_id', event.id);
+                    if (gks && gks.length > 0) {
+                        gks.forEach(g => {
+                            const li = document.createElement('li');
+                            li.className = "flex justify-between items-center border-b pb-1 break-all";
+                            li.innerHTML = `<span>✅ ${g.gatekeeper_email}</span> <button title="Revoke Access" class="text-red-500 hover:text-red-700 font-bold ml-2 text-lg leading-none revoke-btn" data-email="${g.gatekeeper_email}">✕</button>`;
+                            gkList.appendChild(li);
+                        });
+
+                        // Revoke gatekeeper access listener
+                        gkList.querySelectorAll('.revoke-btn').forEach(btn => {
+                            btn.addEventListener('click', async (e) => {
+                                const targetEmail = e.target.getAttribute('data-email');
+                                if (confirm(`Revoke scanner access for ${targetEmail}?`)) {
+                                    const { error } = await supabase.from('event_gatekeepers').delete().eq('event_id', event.id).eq('gatekeeper_email', targetEmail);
+                                    if (error) alert(`Error revoking access: ${error.message}`);
+                                    else openManageEvent(event); // reload
+                                }
+                            });
+                        });
+                    } else {
+                        gkList.innerHTML = '<li class="theme-text-muted italic text-sm">No gatekeepers assigned.</li>';
+                    }
+
+                    // Notices Posting Form setup
+                    loadNotices(event.id);
+                    const noticeForm = document.getElementById('post-notice-form');
+                    const newNoticeForm = noticeForm.cloneNode(true);
+                    noticeForm.parentNode.replaceChild(newNoticeForm, noticeForm);
+                    newNoticeForm.addEventListener('submit', async (e) => {
+                        e.preventDefault();
+                        const text = document.getElementById('notice-text').value.trim();
+                        if (!text) return;
+                        
+                        const { error } = await supabase.from('event_notices').insert([{
+                            event_id: event.id,
+                            notice_text: text
+                        }]);
+                        
+                        if (error) {
+                            alert('Error posting notice');
+                        } else {
+                            document.getElementById('notice-text').value = '';
+                            loadNotices(event.id);
+                        }
+                    });
+
+                    // Assign Gatekeeper Form:
+                    // Calls Postgres stored procedure `assign_event_gatekeeper` which executes security-definer
+                    // role elevation, ensuring organizers can delegate gate check-in without exposing global role editing.
+                    const gkForm = document.getElementById('assign-gk-form');
+                    const newGkForm = gkForm.cloneNode(true);
+                    gkForm.parentNode.replaceChild(newGkForm, gkForm);
+                    
+                    newGkForm.addEventListener('submit', async (e) => {
+                        e.preventDefault();
+                        const email = document.getElementById('gk-email').value.trim();
+                        
+                        const { error } = await supabase.rpc('assign_event_gatekeeper', { 
+                            p_event_id: event.id, 
+                            p_email: email 
+                        });
+                        
+                        if (error) {
+                            alert(`Error: ${error.message}`);
+                        } else {
+                            document.getElementById('gk-email').value = '';
+                            openManageEvent(event); // Reload view with new gatekeeper
+                        }
+                    });
+
+                    // Render Attendees Table
+                    currentAttendeesData.forEach(row => {
+                        const tr = document.createElement('tr');
+                        tr.innerHTML = `
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium theme-text-main">${row.name}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm theme-text-muted">${row.email}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm theme-text-muted">${row.batch} - ${row.branch}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                ${row.scanned 
+                                    ? '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">Scanned</span>' 
+                                    : '<span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full theme-bg-base theme-text-main">Pending</span>'}
+                            </td>
+                        `;
+                        tbody.appendChild(tr);
+                    });
+
+                    // Render Chart.js Demographic Breakdown
+                    renderCharts(genders, branches, batches);
+
+                } catch (err) {
+                    console.error(err);
+                    loading.textContent = 'Failed to load attendees.';
+                }
+            }
+
+            /**
+             * renderCharts:
+             * Visualizes event audience demographics via Chart.js:
+             * - Gender distribution (Pie Chart)
+             * - Engineering branch breakdown (Doughnut Chart: CSE, ECE, DSAI)
+             * - Academic batch / graduation year (Bar Chart)
+             */
+            function renderCharts(genders, branches, batches) {
+                // Destroy stale canvas contexts when switching between different events
+                if (chartGender) chartGender.destroy();
+                if (chartBranch) chartBranch.destroy();
+                if (chartBatch) chartBatch.destroy();
+
+                const commonOptions = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } } };
+
+                // Gender Pie Chart
+                chartGender = new Chart(document.getElementById('chart-gender'), {
+                    type: 'pie',
+                    data: {
+                        labels: Object.keys(genders),
+                        datasets: [{ data: Object.values(genders), backgroundColor: ['#3b82f6', '#ec4899', '#8b5cf6', '#9ca3af'] }]
+                    },
+                    options: commonOptions
+                });
+
+                // Academic Branch Doughnut Chart
+                chartBranch = new Chart(document.getElementById('chart-branch'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: Object.keys(branches),
+                        datasets: [{ data: Object.values(branches), backgroundColor: ['#10b981', '#f59e0b', '#3b82f6', '#9ca3af'] }]
+                    },
+                    options: commonOptions
+                });
+
+                // Academic Batch Bar Chart
+                chartBatch = new Chart(document.getElementById('chart-batch'), {
+                    type: 'bar',
+                    data: {
+                        labels: Object.keys(batches),
+                        datasets: [{ label: 'Students', data: Object.values(batches), backgroundColor: '#6366f1', borderRadius: 4 }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+                });
+            }
+
+            // =========================================================================
+            // CSV DATA EXPORT ENGINE
+            // =========================================================================
+            // Generates and triggers instant browser download of attendee or donor lists in standard CSV format
+            document.getElementById('btn-export-csv').addEventListener('click', () => {
+                if (currentAttendeesData.length === 0) return alert('No data to export.');
+                
+                const isDonationExport = currentAttendeesData[0].amount !== undefined;
+                let csvContent = isDonationExport 
+                    ? "Name,Email,Batch,Branch,Gender,Amount,Date\n"
+                    : "Name,Email,Batch,Branch,Gender,Status\n";
+                
+                // Format rows with escaped quotation marks
+                currentAttendeesData.forEach(row => {
+                    if (isDonationExport) {
+                        csvContent += `"${row.name}","${row.email}","${row.batch}","${row.branch}","${row.gender}","₹${row.amount}","${row.date}"\n`;
+                    } else {
+                        const status = row.scanned ? "Scanned (Attended)" : "Pending";
+                        csvContent += `"${row.name}","${row.email}","${row.batch}","${row.branch}","${row.gender}","${status}"\n`;
+                    }
+                });
+
+                const fileName = `Attendees_${currentEventIdForExport.replace(/ /g, '_')}.csv`;
+                if (window.AndroidBridge && typeof window.AndroidBridge.saveTextFile === 'function') {
+                    window.AndroidBridge.saveTextFile(fileName, 'text/csv', csvContent);
+                    return;
+                }
+                // Trigger client-side file download via Blob and Object URL
+                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.setAttribute("href", url);
+                link.setAttribute("download", fileName);
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            });
+
+            // =========================================================================
+            // EVENT PUBLISHING (SUPABASE STORAGE & DATABASE INSERTION)
+            // =========================================================================
+            document.getElementById('create-event-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const btn = document.getElementById('submit-btn');
+                btn.disabled = true; btn.textContent = 'Uploading & Publishing...';
+
+                // Date & Time Validation: Prevent creating past events or invalid time windows
+                const startDateVal = document.getElementById('event_date').value;
+                const endDateVal = document.getElementById('event_end_date').value;
+                if (!startDateVal) {
+                    showNotif('Please select an event start date.', 'error');
+                    btn.disabled = false; btn.textContent = 'Publish Event';
+                    return;
+                }
+                const startDate = new Date(startDateVal);
+                if (startDate < new Date()) {
+                    showNotif('Event start date cannot be in the past.', 'error');
+                    btn.disabled = false; btn.textContent = 'Publish Event';
+                    return;
+                }
+                if (endDateVal && new Date(endDateVal) <= startDate) {
+                    showNotif('Event end date must be after the start date.', 'error');
+                    btn.disabled = false; btn.textContent = 'Publish Event';
+                    return;
+                }
+
+                let finalPosterUrl = null;
+                const fileInput = document.getElementById('poster_file');
+                
+                // Upload custom poster file to Supabase Storage Bucket 'posters' if selected
+                if (fileInput.files.length > 0) {
+                    const file = fileInput.files[0];
+                    const fileExt = file.name.split('.').pop();
+                    const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
+                    
+                    const { data: uploadData, error: uploadError } = await supabase.storage.from('posters').upload(fileName, file);
+                    
+                    if (uploadError) {
+                        showNotif('Failed to upload image. Did you create the storage bucket?', 'error');
+                        btn.disabled = false; btn.textContent = 'Publish Event';
+                        return;
+                    }
+                    
+                    const { data: publicUrlData } = supabase.storage.from('posters').getPublicUrl(fileName);
+                    finalPosterUrl = publicUrlData.publicUrl;
+                }
+
+                // Construct event payload
+                const newEvent = {
+                    title: document.getElementById('title').value,
+                    category: document.getElementById('category').value,
+                    description: document.getElementById('description').value,
+                    event_date: new Date(document.getElementById('event_date').value).toISOString(),
+                    event_end_date: document.getElementById('event_end_date').value ? new Date(document.getElementById('event_end_date').value).toISOString() : null,
+                    venue: document.getElementById('venue').value,
+                    total_capacity: parseInt(document.getElementById('total_capacity').value),
+                    price: parseInt(document.getElementById('price').value) || 0,
+                    has_certificate: document.getElementById('has_certificate').checked,
+                    organizer_email: currentUserEmail,
+                    poster_url: finalPosterUrl,
+                    scan_start_minutes_before: parseInt(document.getElementById('scan_buffer').value) || 120
+                };
+
+                // Insert into Supabase table 'events'
+                const { error } = await supabase.from('events').insert([newEvent]);
+                if (error) {
+                    showNotif('Failed to create event. Check permissions.', 'error');
+                } else {
+                    showNotif('Event successfully published!');
+                    e.target.reset();
+                    switchTab('events'); // Return to events feed
+                }
+                btn.disabled = false; btn.textContent = 'Publish Event';
+            });
+
+            // =========================================================================
+            // ROLE MANAGEMENT (PRIVILEGE ELEVATION)
+            // =========================================================================
+            const roleForm = document.getElementById('role-form');
+            if (roleForm) {
+                roleForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const targetEmail = document.getElementById('role-email').value;
+                    const newRole = document.getElementById('role-select').value;
+                    
+                    // .select() forces Supabase to return the updated record.
+                    // If Postgres Row Level Security (RLS) blocks the update, returned data is empty.
+                    const { data, error } = await supabase.from('profiles').update({ role: newRole }).eq('email', targetEmail).select();
+                    
+                    if (error || !data || data.length === 0) {
+                        showNotif('Failed to update role. Make sure you have Admin rights and the user exists.', 'error');
+                    } else {
+                        showNotif(`Successfully updated ${targetEmail} to ${newRole.toUpperCase()}!`);
+                        e.target.reset();
+                    }
+                });
+            }
+
+            // =========================================================================
+            // FORM FIELD ADAPTATIONS FOR CROWDFUNDING & DONATIONS
+            // =========================================================================
+            // Relabels inputs dynamically when "Donations & Crowdfunding" category is selected
+            const catSelect = document.getElementById('category');
+            if (catSelect) {
+                catSelect.addEventListener('change', () => {
+                    const isDonation = catSelect.value === 'Donations';
+                    const lblCap = document.getElementById('lbl-total-capacity');
+                    const lblPrice = document.getElementById('lbl-price');
+                    const priceInp = document.getElementById('price');
+                    const lblVenue = document.getElementById('lbl-venue');
+                    const venueInp = document.getElementById('venue');
+
+                    if (lblCap) lblCap.textContent = isDonation ? 'Target Donors (e.g. 500) *' : 'Total Capacity *';
+                    if (lblPrice) lblPrice.textContent = isDonation ? 'Goal Target (₹) (0 for open goal) *' : 'Ticket Price (₹) *';
+                    if (priceInp) priceInp.placeholder = isDonation ? 'e.g. 25000 or 0' : '0 for Free Entry';
+                    if (lblVenue) lblVenue.textContent = isDonation ? 'Campus / Hostel / Committee *' : 'Venue *';
+                    if (isDonation && venueInp && !venueInp.value) {
+                        venueInp.value = 'Campus Wide';
+                    }
+                });
+            }
+
+            // Initial load of events for the dashboard
+            fetchEvents();
+        });
+    </script>
+</body>
+</html>
+
+
+
+
+

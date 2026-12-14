@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - BookMyCollege</title>
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Supabase JS via CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    
+    <script>
+        const savedTheme = localStorage.getItem('app-theme') || 'light';
+        document.documentElement.setAttribute('data-theme', savedTheme);
+    </script>
+    <link rel="stylesheet" href="style.css">
+
+</head>
+<body class="theme-bg-base min-h-screen flex items-center justify-center transition-colors duration-300 relative overflow-hidden py-8">
+    <!-- Subtle Ambient Gradient Orbs -->
+    <div class="pointer-events-none fixed -top-24 -left-24 w-72 h-72 rounded-full bg-blue-500/15 blur-3xl"></div>
+    <div class="pointer-events-none fixed -bottom-24 -right-24 w-72 h-72 rounded-full bg-indigo-500/15 blur-3xl"></div>
+
+    <div class="bmc-pop theme-bg-surface p-7 sm:p-8 rounded-3xl shadow-2xl w-full max-w-md text-center border theme-border mx-4 relative overflow-hidden">
+        <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-indigo-600 via-blue-500 to-cyan-400"></div>
+
+        <!-- Branded BMC Ticket Emblem -->
+        <div class="mx-auto w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-700 via-blue-600 to-cyan-500 flex items-center justify-center shadow-lg shadow-blue-500/25 mb-5 -rotate-3">
+            <span class="text-white font-black text-xl tracking-tight">BMC</span>
+        </div>
+
+        <span class="inline-block text-[10px] font-extrabold uppercase tracking-widest text-blue-600 bg-blue-500/10 px-3 py-1 rounded-full mb-3">DSPM IIIT Naya Raipur</span>
+        <h1 class="text-3xl font-black mb-2 theme-text-main tracking-tight">BookMy<span class="text-blue-600">College</span></h1>
+        <p class="theme-text-muted mb-5 text-sm leading-relaxed">Sign in with your campus Google account to unlock event passes, QR entry &amp; certificates.</p>
+
+        <!-- Feature Highlight Pills -->
+        <div class="flex flex-wrap justify-center gap-1.5 mb-7 text-[11px] font-bold theme-text-muted">
+            <span class="theme-bg-base border theme-border px-2.5 py-1 rounded-full">🎟️ QR Passes</span>
+            <span class="theme-bg-base border theme-border px-2.5 py-1 rounded-full">🎓 Certificates</span>
+            <span class="theme-bg-base border theme-border px-2.5 py-1 rounded-full">📷 Gate Scan</span>
+        </div>
+        
+        <button id="google-login-btn" class="w-full theme-bg-base hover:opacity-90 border theme-border theme-text-main font-bold py-3.5 px-4 rounded-xl focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 flex items-center justify-center transition-all active:scale-95 shadow-sm">
+            <svg class="w-5 h-5 mr-3 shrink-0" viewBox="0 0 48 48">
+                <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+                <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+                <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+                <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+                <path fill="none" d="M0 0h48v48H0z"/>
+            </svg>
+            Continue with Campus Google
+        </button>
+        
+        <div id="error-message" class="text-red-500 mt-6 text-sm hidden bg-red-50 p-3 rounded-xl border border-red-100"></div>
+
+        <!-- Direct APK Download Link (Web browsers only; hidden inside installed Android APK) -->
+        <div class="web-only-apk-promo mt-6 pt-6 border-t theme-border">
+            <a href="downloads/BookMyCollege.apk" download="BookMyCollege.apk" class="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold py-2.5 px-4 rounded-xl text-sm shadow-md transition active:scale-95">
+                <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                Download Android App (.apk)
+            </a>
+            <p class="text-[11px] theme-text-muted mt-2">Native Android APK • Offline Ticket Wallet &amp; Camera Scanner</p>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
