@@ -901,6 +901,7 @@
                         });
                         const b = document.getElementById('book-btn');
                         if (b) {
+                            b.onclick = null;
                             b.disabled = false;
                             b.textContent = num > 0 ? `Contribute ₹${num} 💖` : 'Contribute 💖';
                             b.className = 'bg-gradient-to-r from-amber-500 to-green-600 hover:from-amber-600 hover:to-green-700 text-white font-black py-3 px-8 rounded-full focus:outline-none transition-transform active:scale-95 shadow-lg';
@@ -931,6 +932,7 @@
 
                     // Check booking eligibility for current logged-in student
                     const btn = document.getElementById('book-btn');
+                    btn.onclick = null;
                     btn.disabled = true;
                     btn.textContent = 'Checking...';
                     btn.className = 'bg-gray-400 text-white font-black py-3 px-10 rounded-full cursor-not-allowed shadow-none';
@@ -1450,7 +1452,7 @@
                         .from('events')
                         .select('total_capacity, tickets_sold, event_date, category')
                         .eq('id', event.id)
-                        .single();
+                        .maybeSingle();
 
                     if (latestEvt && latestEvt.category !== 'Donations' && new Date() >= new Date(latestEvt.event_date)) {
                         showNotification('Booking closed! This event has already started.', 'error');
@@ -1609,8 +1611,8 @@
 
             // Interactive Star Rating Selector
             document.querySelectorAll('.star-btn').forEach(btn => {
-                btn.addEventListener('click', (e) => {
-                    currentSelectedRating = parseInt(e.target.getAttribute('data-val'));
+                btn.addEventListener('click', () => {
+                    currentSelectedRating = parseInt(btn.getAttribute('data-val'));
                     // Highlight stars up to selected value
                     document.querySelectorAll('.star-btn').forEach(b => {
                         if (parseInt(b.getAttribute('data-val')) <= currentSelectedRating) {

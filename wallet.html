@@ -389,16 +389,25 @@
 
                 // 3. Refresh live tickets in background
                 try {
-                    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+                    const nowMs = Date.now();
+                    const yesterdayMs = nowMs - 24 * 60 * 60 * 1000;
                     const { data: fetchedTickets, error } = await supabase
                         .from('tickets')
                         .select('*, events!inner(*)')
                         .eq('student_email', userEmail)
-                        .gte('events.event_date', yesterday)
                         .order('created_at', { ascending: false });
 
                     if (error) throw error;
-                    const tickets = fetchedTickets || [];
+
+                    // Keep ongoing multi-day events in Wallet until 2h after event_end_date (or 24h after start if no end date)
+                    const tickets = (fetchedTickets || []).filter(t => {
+                        const evt = t.events;
+                        if (!evt) return false;
+                        if (evt.event_end_date) {
+                            return new Date(evt.event_end_date).getTime() >= (nowMs - 2 * 60 * 60 * 1000);
+                        }
+                        return new Date(evt.event_date).getTime() >= yesterdayMs;
+                    });
                     localStorage.setItem(ticketCacheKey, JSON.stringify(tickets));
                     renderTicketsGrid(tickets);
                 } catch (error) {

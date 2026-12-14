@@ -156,6 +156,10 @@
                             <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
                             Export to CSV
                         </button>
+                        <button id="btn-delete-event" class="hidden bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded shadow-sm text-sm flex items-center gap-1.5 transition-colors disabled:opacity-50">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            Delete Event
+                        </button>
                     </div>
                 </div>
 
@@ -206,7 +210,7 @@
 
                 <div class="theme-bg-surface shadow-sm border theme-border rounded-lg overflow-hidden">
                     <div class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-gray-200">
+                        <table class="min-w-full divide-y divide-slate-500/20">
                             <thead class="theme-bg-base">
                                 <tr>
                                     <th class="px-6 py-3 text-left text-xs font-medium theme-text-muted uppercase tracking-wider">Student Name</th>
@@ -215,7 +219,7 @@
                                     <th id="th-status" class="px-6 py-3 text-left text-xs font-medium theme-text-muted uppercase tracking-wider">Status</th>
                                 </tr>
                             </thead>
-                            <tbody id="attendees-table" class="theme-bg-surface divide-y divide-gray-200">
+                            <tbody id="attendees-table" class="theme-bg-surface divide-y divide-slate-500/20">
                                 <!-- JS Injection -->
                             </tbody>
                         </table>
@@ -369,7 +373,8 @@
             // ROLE-BASED ACCESS CONTROL (RBAC) & SESSION VERIFICATION
             // =========================================================================
             // Fetch logged-in user's role from Supabase 'profiles'
-            const { data: profile } = await supabase.from('profiles').select('role').eq('email', currentUserEmail).single();
+            const { data: profile, error: profErr } = await supabase.from('profiles').select('role').eq('email', currentUserEmail).maybeSingle();
+            if (profErr) console.error('Role lookup error:', profErr);
             if (profile) currentUserRole = profile.role;
 
             // Security Gate: Block regular students from viewing the admin dashboard
@@ -497,7 +502,12 @@
                 }
                 
                 const { data: events, error } = await query;
-                if (error) { console.error(error); return; }
+                if (error) {
+                    console.error(error);
+                    document.getElementById('events-count').textContent = 'Failed to load events.';
+                    showNotif('Could not load events. Please check your connection and try again.', 'error');
+                    return;
+                }
 
                 // Super Admin: Retrieve organizer names from profiles
                 let orgMap = {};
@@ -566,8 +576,172 @@
              * 3. Demographic Analytics: Visualizes gender, branch, and graduating batch distributions via Chart.js.
              * 4. Notice Board Broadcast: Allows organizers to post live updates directly to students.
              */
+            function canDeleteEvent(event) {
+                if (!event || !currentUserEmail) return false;
+                if (currentUserRole === 'super_admin') return true;
+                return (event.organizer_email || '').toLowerCase() === currentUserEmail.toLowerCase();
+            }
+
+            async function setupManageNoticeBoard(eventId) {
+                loadNotices(eventId);
+                const noticeForm = document.getElementById('post-notice-form');
+                const newNoticeForm = noticeForm.cloneNode(true);
+                noticeForm.parentNode.replaceChild(newNoticeForm, noticeForm);
+                newNoticeForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const input = document.getElementById('notice-text');
+                    const text = input.value.trim();
+                    if (!text) return;
+                    const { error } = await supabase.from('event_notices').insert([{ event_id: eventId, notice_text: text }]);
+                    if (error) {
+                        showNotif(`Error posting notice: ${error.message}`, 'error');
+                    } else {
+                        input.value = '';
+                        loadNotices(eventId);
+                    }
+                });
+            }
+
+            async function setupManageGatekeepers(event) {
+                const gkList = document.getElementById('assigned-gk-list');
+                gkList.innerHTML = '';
+                const { data: gks } = await supabase.from('event_gatekeepers').select('gatekeeper_email').eq('event_id', event.id);
+                if (gks && gks.length > 0) {
+                    gks.forEach(g => {
+                        const li = document.createElement('li');
+                        li.className = 'flex justify-between items-center border-b theme-border pb-1 break-all';
+                        li.innerHTML = `<span>✅ ${g.gatekeeper_email}</span> <button title="Revoke Access" class="text-red-500 hover:text-red-700 font-bold ml-2 text-lg leading-none revoke-btn" data-email="${g.gatekeeper_email}">✕</button>`;
+                        gkList.appendChild(li);
+                    });
+                    gkList.querySelectorAll('.revoke-btn').forEach(btn => {
+                        btn.addEventListener('click', async () => {
+                            const targetEmail = btn.getAttribute('data-email');
+                            if (confirm(`Revoke scanner access for ${targetEmail}?`)) {
+                                const { error } = await supabase.from('event_gatekeepers').delete().eq('event_id', event.id).eq('gatekeeper_email', targetEmail);
+                                if (error) alert(`Error revoking access: ${error.message}`);
+                                else openManageEvent(event);
+                            }
+                        });
+                    });
+                } else {
+                    gkList.innerHTML = '<li class="theme-text-muted italic text-sm">No gatekeepers assigned.</li>';
+                }
+
+                const gkForm = document.getElementById('assign-gk-form');
+                const newGkForm = gkForm.cloneNode(true);
+                gkForm.parentNode.replaceChild(newGkForm, gkForm);
+                newGkForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const email = document.getElementById('gk-email').value.trim();
+                    const { error } = await supabase.rpc('assign_event_gatekeeper', { p_event_id: event.id, p_email: email });
+                    if (error) alert(`Error: ${error.message}`);
+                    else {
+                        document.getElementById('gk-email').value = '';
+                        openManageEvent(event);
+                    }
+                });
+            }
+
+            function setupDeleteEventAction(event) {
+                const deleteBtn = document.getElementById('btn-delete-event');
+                if (!deleteBtn) return;
+
+                if (!canDeleteEvent(event)) {
+                    deleteBtn.classList.add('hidden');
+                    deleteBtn.onclick = null;
+                    return;
+                }
+
+                deleteBtn.classList.remove('hidden');
+                deleteBtn.disabled = false;
+                const origBtnHtml = deleteBtn.innerHTML;
+
+                deleteBtn.onclick = async () => {
+                    if (!canDeleteEvent(event)) {
+                        showNotif('Permission denied: Only this event organizer or a Super Admin can delete it.', 'error');
+                        return;
+                    }
+                    if (!navigator.onLine) {
+                        showNotif('Connect to the internet before deleting an event.', 'error');
+                        return;
+                    }
+
+                    const bookedWarning = event.category === 'Donations'
+                        ? 'Any recorded donation entries, notices, and discussions for this campaign will also be removed.'
+                        : (event.tickets_sold > 0
+                            ? `WARNING: ${event.tickets_sold} ticket(s) are already booked! All tickets, notices, comments, and reviews for this event will be permanently removed.`
+                            : 'All notices, gatekeeper assignments, and comments for this event will be permanently removed.');
+
+                    if (!confirm(`Delete "${event.title}" permanently?\n\n${bookedWarning}\n\nThis action cannot be undone.`)) {
+                        return;
+                    }
+
+                    deleteBtn.disabled = true;
+                    deleteBtn.textContent = 'Deleting...';
+
+                    try {
+                        let { data: deletedRows, error: delErr } = await supabase
+                            .from('events')
+                            .delete()
+                            .eq('id', event.id)
+                            .select('id');
+
+                        // Retry after removing child records if foreign keys lack ON DELETE CASCADE
+                        if (delErr && delErr.code === '23503') {
+                            const childTables = ['event_notices', 'event_comments', 'event_reviews', 'event_gatekeepers', 'event_donations', 'tickets'];
+                            for (const tbl of childTables) {
+                                const { error: childErr } = await supabase.from(tbl).delete().eq('event_id', event.id);
+                                if (childErr) console.warn(`Cleanup warning (${tbl}):`, childErr.message);
+                            }
+                            const retry = await supabase.from('events').delete().eq('id', event.id).select('id');
+                            deletedRows = retry.data;
+                            delErr = retry.error;
+                        }
+
+                        if (delErr) throw delErr;
+                        if (!deletedRows || deletedRows.length === 0) {
+                            throw new Error('Deletion blocked by database permissions (RLS). Check DELETE policy on events table.');
+                        }
+
+                        // Best-effort cleanup of uploaded poster from Supabase storage
+                        if (event.poster_url && event.poster_url.includes('/storage/v1/object/public/posters/')) {
+                            try {
+                                const posterPath = decodeURIComponent(event.poster_url.split('/storage/v1/object/public/posters/')[1].split('?')[0]);
+                                if (posterPath) await supabase.storage.from('posters').remove([posterPath]);
+                            } catch (_) {}
+                        }
+
+                        // Evict deleted event from Home feed offline cache immediately
+                        try {
+                            const cached = localStorage.getItem('bmc_cached_events');
+                            if (cached) {
+                                const parsed = JSON.parse(cached);
+                                if (Array.isArray(parsed)) {
+                                    localStorage.setItem('bmc_cached_events', JSON.stringify(parsed.filter(e => e.id !== event.id)));
+                                }
+                            }
+                        } catch (_) {}
+
+                        deleteBtn.innerHTML = origBtnHtml;
+                        deleteBtn.disabled = false;
+                        showNotif(`Event "${event.title}" has been deleted.`);
+                        switchTab('events');
+                    } catch (err) {
+                        console.error('Delete event error:', err);
+                        showNotif(err.message || 'Failed to delete event.', 'error');
+                        deleteBtn.innerHTML = origBtnHtml;
+                        deleteBtn.disabled = false;
+                    }
+                };
+            }
+
             async function openManageEvent(event) {
                 switchTab('manage');
+                currentAttendeesData = [];
+                currentEventIdForExport = event.title;
+                setupDeleteEventAction(event);
+                setupManageNoticeBoard(event.id);
+
                 document.getElementById('manage-title').textContent = event.title + (event.category === 'Donations' ? ' 🤝 (Donations)' : '');
                 if (document.getElementById('th-status')) {
                     document.getElementById('th-status').textContent = event.category === 'Donations' ? 'Amount' : 'Status';
@@ -648,27 +822,6 @@
 
                         // Render Chart.js Demographics for donors
                         renderCharts(genders, branches, batches);
-
-                        // Broadcast Notice Posting
-                        loadNotices(event.id);
-                        const noticeForm = document.getElementById('post-notice-form');
-                        const newNoticeForm = noticeForm.cloneNode(true);
-                        noticeForm.parentNode.replaceChild(newNoticeForm, noticeForm);
-                        newNoticeForm.addEventListener('submit', async (e) => {
-                            e.preventDefault();
-                            const text = document.getElementById('notice-text').value.trim();
-                            if (!text) return;
-                            const { error } = await supabase.from('event_notices').insert([{
-                                event_id: event.id,
-                                notice_text: text
-                            }]);
-                            if (error) alert('Error posting notice');
-                            else {
-                                document.getElementById('notice-text').value = '';
-                                loadNotices(event.id);
-                            }
-                        });
-
                         return;
                     } catch (err) {
                         console.error('Error loading donations:', err);
@@ -683,60 +836,8 @@
                 document.getElementById('manage-stats').textContent = `${event.tickets_sold} Booked / ${event.total_capacity} Capacity`;
                 loading.textContent = 'Loading attendees...';
 
-                // Always load Notices & Gatekeeper Controls even when 0 tickets are booked yet
-                loadNotices(event.id);
-                const noticeFormZero = document.getElementById('post-notice-form');
-                const newNoticeFormZero = noticeFormZero.cloneNode(true);
-                noticeFormZero.parentNode.replaceChild(newNoticeFormZero, noticeFormZero);
-                newNoticeFormZero.addEventListener('submit', async (e) => {
-                    e.preventDefault();
-                    const text = document.getElementById('notice-text').value.trim();
-                    if (!text) return;
-                    const { error } = await supabase.from('event_notices').insert([{ event_id: event.id, notice_text: text }]);
-                    if (error) alert('Error posting notice');
-                    else {
-                        document.getElementById('notice-text').value = '';
-                        loadNotices(event.id);
-                    }
-                });
-
-                const gkListZero = document.getElementById('assigned-gk-list');
-                gkListZero.innerHTML = '';
-                const { data: gksZero } = await supabase.from('event_gatekeepers').select('gatekeeper_email').eq('event_id', event.id);
-                if (gksZero && gksZero.length > 0) {
-                    gksZero.forEach(g => {
-                        const li = document.createElement('li');
-                        li.className = 'flex justify-between items-center border-b pb-1 break-all';
-                        li.innerHTML = `<span>✅ ${g.gatekeeper_email}</span> <button title="Revoke Access" class="text-red-500 hover:text-red-700 font-bold ml-2 text-lg leading-none revoke-btn" data-email="${g.gatekeeper_email}">✕</button>`;
-                        gkListZero.appendChild(li);
-                    });
-                    gkListZero.querySelectorAll('.revoke-btn').forEach(btn => {
-                        btn.addEventListener('click', async () => {
-                            const targetEmail = btn.getAttribute('data-email');
-                            if (confirm(`Revoke scanner access for ${targetEmail}?`)) {
-                                const { error } = await supabase.from('event_gatekeepers').delete().eq('event_id', event.id).eq('gatekeeper_email', targetEmail);
-                                if (error) alert(`Error revoking access: ${error.message}`);
-                                else openManageEvent(event);
-                            }
-                        });
-                    });
-                } else {
-                    gkListZero.innerHTML = '<li class="theme-text-muted italic text-sm">No gatekeepers assigned.</li>';
-                }
-
-                const gkFormZero = document.getElementById('assign-gk-form');
-                const newGkFormZero = gkFormZero.cloneNode(true);
-                gkFormZero.parentNode.replaceChild(newGkFormZero, gkFormZero);
-                newGkFormZero.addEventListener('submit', async (e) => {
-                    e.preventDefault();
-                    const email = document.getElementById('gk-email').value.trim();
-                    const { error } = await supabase.rpc('assign_event_gatekeeper', { p_event_id: event.id, p_email: email });
-                    if (error) alert(`Error: ${error.message}`);
-                    else {
-                        document.getElementById('gk-email').value = '';
-                        openManageEvent(event);
-                    }
-                });
+                // Always initialize Gatekeeper Controls even when 0 tickets are booked yet
+                await setupManageGatekeepers(event);
 
                 analyticsPanel.classList.remove('hidden');
 
@@ -784,82 +885,6 @@
                             gender: p.gender || 'N/A',
                             scanned: t.is_scanned
                         };
-                    });
-
-                    // =================================================================
-                    // GATEKEEPER ACCESS DELEGATION
-                    // =================================================================
-                    const gkList = document.getElementById('assigned-gk-list');
-                    gkList.innerHTML = '';
-                    const { data: gks } = await supabase.from('event_gatekeepers').select('gatekeeper_email').eq('event_id', event.id);
-                    if (gks && gks.length > 0) {
-                        gks.forEach(g => {
-                            const li = document.createElement('li');
-                            li.className = "flex justify-between items-center border-b pb-1 break-all";
-                            li.innerHTML = `<span>✅ ${g.gatekeeper_email}</span> <button title="Revoke Access" class="text-red-500 hover:text-red-700 font-bold ml-2 text-lg leading-none revoke-btn" data-email="${g.gatekeeper_email}">✕</button>`;
-                            gkList.appendChild(li);
-                        });
-
-                        // Revoke gatekeeper access listener
-                        gkList.querySelectorAll('.revoke-btn').forEach(btn => {
-                            btn.addEventListener('click', async (e) => {
-                                const targetEmail = e.target.getAttribute('data-email');
-                                if (confirm(`Revoke scanner access for ${targetEmail}?`)) {
-                                    const { error } = await supabase.from('event_gatekeepers').delete().eq('event_id', event.id).eq('gatekeeper_email', targetEmail);
-                                    if (error) alert(`Error revoking access: ${error.message}`);
-                                    else openManageEvent(event); // reload
-                                }
-                            });
-                        });
-                    } else {
-                        gkList.innerHTML = '<li class="theme-text-muted italic text-sm">No gatekeepers assigned.</li>';
-                    }
-
-                    // Notices Posting Form setup
-                    loadNotices(event.id);
-                    const noticeForm = document.getElementById('post-notice-form');
-                    const newNoticeForm = noticeForm.cloneNode(true);
-                    noticeForm.parentNode.replaceChild(newNoticeForm, noticeForm);
-                    newNoticeForm.addEventListener('submit', async (e) => {
-                        e.preventDefault();
-                        const text = document.getElementById('notice-text').value.trim();
-                        if (!text) return;
-                        
-                        const { error } = await supabase.from('event_notices').insert([{
-                            event_id: event.id,
-                            notice_text: text
-                        }]);
-                        
-                        if (error) {
-                            alert('Error posting notice');
-                        } else {
-                            document.getElementById('notice-text').value = '';
-                            loadNotices(event.id);
-                        }
-                    });
-
-                    // Assign Gatekeeper Form:
-                    // Calls Postgres stored procedure `assign_event_gatekeeper` which executes security-definer
-                    // role elevation, ensuring organizers can delegate gate check-in without exposing global role editing.
-                    const gkForm = document.getElementById('assign-gk-form');
-                    const newGkForm = gkForm.cloneNode(true);
-                    gkForm.parentNode.replaceChild(newGkForm, gkForm);
-                    
-                    newGkForm.addEventListener('submit', async (e) => {
-                        e.preventDefault();
-                        const email = document.getElementById('gk-email').value.trim();
-                        
-                        const { error } = await supabase.rpc('assign_event_gatekeeper', { 
-                            p_event_id: event.id, 
-                            p_email: email 
-                        });
-                        
-                        if (error) {
-                            alert(`Error: ${error.message}`);
-                        } else {
-                            document.getElementById('gk-email').value = '';
-                            openManageEvent(event); // Reload view with new gatekeeper
-                        }
                     });
 
                     // Render Attendees Table
@@ -1021,6 +1046,14 @@
                 }
 
                 // Construct event payload
+                const parsedCap = parseInt(document.getElementById('total_capacity').value, 10);
+                if (Number.isNaN(parsedCap) || parsedCap < 1) {
+                    showNotif('Total capacity / target donors must be at least 1.', 'error');
+                    btn.disabled = false; btn.textContent = 'Publish Event';
+                    return;
+                }
+                const parsedBuffer = parseInt(document.getElementById('scan_buffer').value, 10);
+
                 const newEvent = {
                     title: document.getElementById('title').value,
                     category: document.getElementById('category').value,
@@ -1028,12 +1061,12 @@
                     event_date: new Date(document.getElementById('event_date').value).toISOString(),
                     event_end_date: document.getElementById('event_end_date').value ? new Date(document.getElementById('event_end_date').value).toISOString() : null,
                     venue: document.getElementById('venue').value,
-                    total_capacity: parseInt(document.getElementById('total_capacity').value),
-                    price: parseInt(document.getElementById('price').value) || 0,
+                    total_capacity: parsedCap,
+                    price: parseInt(document.getElementById('price').value, 10) || 0,
                     has_certificate: document.getElementById('has_certificate').checked,
                     organizer_email: currentUserEmail,
                     poster_url: finalPosterUrl,
-                    scan_start_minutes_before: parseInt(document.getElementById('scan_buffer').value) || 120
+                    scan_start_minutes_before: Number.isNaN(parsedBuffer) ? 120 : Math.max(0, parsedBuffer)
                 };
 
                 // Insert into Supabase table 'events'
@@ -1043,6 +1076,7 @@
                 } else {
                     showNotif('Event successfully published!');
                     e.target.reset();
+                    if (catSelect) catSelect.dispatchEvent(new Event('change'));
                     switchTab('events'); // Return to events feed
                 }
                 btn.disabled = false; btn.textContent = 'Publish Event';

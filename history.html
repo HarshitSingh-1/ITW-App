@@ -158,13 +158,14 @@
             // Fetch student's registered full name for certificate personalization
             let currentStudentName = userEmail.split('@')[0];
             try {
-                const { data: prof } = await supabase.from('profiles').select('full_name').eq('email', userEmail).single();
+                const { data: prof } = await supabase.from('profiles').select('full_name').eq('email', userEmail).maybeSingle();
                 if (prof && prof.full_name) currentStudentName = prof.full_name;
             } catch (pErr) {
                 console.warn('Could not fetch student name:', pErr);
             }
 
-            const nowIso = new Date().toISOString();
+            const nowMs = Date.now();
+            const nowIso = new Date(nowMs).toISOString();
 
             // Date & Time formatting helper
             const formatDateTime = (isoString, isoEndString) => {
@@ -193,19 +194,32 @@
              * - If `is_scanned === false`, certificate remains locked to prevent unearned accreditation.
              */
             async function fetchAttended() {
+                if (!navigator.onLine) {
+                    document.getElementById('attended-loading').textContent = 'Offline mode: Connect to view your event history.';
+                    return;
+                }
                 try {
-                    const { data: tickets, error } = await supabase
+                    const { data: rawTickets, error } = await supabase
                         .from('tickets')
                         .select('*, events!inner(*)')
                         .eq('student_email', userEmail)
-                        .lt('events.event_date', nowIso)
                         .order('created_at', { ascending: false });
 
                     if (error) throw error;
 
+                    // Only move events to History after they have actually ended (respecting event_end_date)
+                    const tickets = (rawTickets || []).filter(t => {
+                        const evt = t.events;
+                        if (!evt) return false;
+                        const finishTs = evt.event_end_date
+                            ? new Date(evt.event_end_date).getTime()
+                            : new Date(evt.event_date).getTime();
+                        return finishTs < nowMs;
+                    });
+
                     document.getElementById('attended-loading').classList.add('hidden');
 
-                    if (!tickets || tickets.length === 0) {
+                    if (tickets.length === 0) {
                         document.getElementById('attended-empty').classList.remove('hidden');
                         return;
                     }
@@ -315,12 +329,16 @@
              * Computes attendance analytics (tickets sold vs capacity, and percentage fill rate).
              */
             async function fetchOrganized() {
+                if (!navigator.onLine) {
+                    document.getElementById('organized-loading').textContent = 'Offline mode: Connect to view past organized events.';
+                    return;
+                }
                 try {
                     const { data: events, error } = await supabase
                         .from('events')
                         .select('*')
                         .eq('organizer_email', userEmail)
-                        .lt('event_date', nowIso)
+                        .or(`event_end_date.lt.${nowIso},and(event_end_date.is.null,event_date.lt.${nowIso})`)
                         .order('event_date', { ascending: false });
 
                     if (error) throw error;

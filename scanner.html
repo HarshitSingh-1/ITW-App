@@ -175,12 +175,13 @@
             
             // Security Gate: Verify scanner access privileges
             // Allowed if user is 'super_admin', an 'organizer', or assigned in 'event_gatekeepers'
-            const { data: profile } = await supabase.from('profiles').select('role').eq('email', session.user.email).single();
+            const { data: profile } = await supabase.from('profiles').select('role').eq('email', session.user.email).maybeSingle();
             const { data: assignments } = await supabase.from('event_gatekeepers').select('event_id').eq('gatekeeper_email', session.user.email);
             
             const isSuper = profile?.role === 'super_admin';
             const isOrg = profile?.role === 'organizer';
-            const hasAssignments = assignments && assignments.length > 0;
+            const assignedEventIds = new Set((assignments || []).map(a => a.event_id));
+            const hasAssignments = assignedEventIds.size > 0;
 
             if (!isSuper && !isOrg && !hasAssignments) {
                 document.querySelector('main').innerHTML = '<div class="text-center py-20 text-red-500 font-bold text-2xl">Access Denied: You do not have scanning privileges.</div>';
@@ -241,9 +242,9 @@
             if (manualForm) {
                 manualForm.addEventListener('submit', (e) => {
                     e.preventDefault();
+                    if (!overlay.classList.contains('hidden')) return;
                     const code = document.getElementById('manual-ticket-input').value.trim();
                     if (code) {
-                        isProcessing = false;
                         onScanSuccess(code, null);
                     }
                 });
@@ -306,14 +307,20 @@
                         .from('tickets')
                         .select('*, events(title, event_date, event_end_date, scan_start_minutes_before)')
                         .eq('qr_code_string', decodedText)
-                        .single();
+                        .maybeSingle();
 
-                    if (fetchError || !ticketData) {
+                    if (fetchError || !ticketData || !ticketData.events) {
                         showResult('error', 'Not Found', 'This ticket does not exist in the database.');
                         return;
                     }
 
                     const eventTitle = ticketData.events.title;
+
+                    // Verify per-event authorization for delegated gatekeepers
+                    if (!isSuper && !isOrg && !assignedEventIds.has(ticketData.event_id)) {
+                        showResult('error', 'Unauthorized Event', `You are not assigned as a gatekeeper for "${eventTitle}".`);
+                        return;
+                    }
 
                     // Step 3: Anti-fraud duplicate check
                     if (ticketData.is_scanned) {
@@ -325,8 +332,9 @@
                     const now = new Date();
                     const eventDate = new Date(ticketData.events.event_date);
                     
-                    // Buffer window: default 120 minutes before event begins
-                    const bufferMs = (ticketData.events.scan_start_minutes_before || 120) * 60000;
+                    // Buffer window: default 120 minutes before event begins (allow explicit 0)
+                    const bufferMins = ticketData.events.scan_start_minutes_before ?? 120;
+                    const bufferMs = bufferMins * 60000;
                     const scanStartTime = new Date(eventDate.getTime() - bufferMs);
                     
                     let endOfEvent = new Date(eventDate);
@@ -351,7 +359,16 @@
                         .update({ is_scanned: true })
                         .eq('id', ticketData.id);
 
-                    if (updateError) throw updateError;
+                    if (updateError) {
+                        if (updateError.code === '42501') {
+                            showResult('error', 'Permission Denied', `You do not have permission to scan tickets for "${eventTitle}".`);
+                            return;
+                        }
+                        throw updateError;
+                    }
+
+                    const manualInput = document.getElementById('manual-ticket-input');
+                    if (manualInput) manualInput.value = '';
 
                     // Grant entry!
                     showResult('success', 'Valid Ticket', `Access granted for "${eventTitle}".`);
